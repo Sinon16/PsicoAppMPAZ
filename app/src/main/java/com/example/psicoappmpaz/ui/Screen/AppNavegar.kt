@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
 import com.example.psicoappmpaz.network.RetrofitClient
+import com.example.psicoappmpaz.ui.Screen.VerEvaluacionesScreen
 import com.example.psicoappmpaz.ui.viewmodel.LoginViewModel
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -112,6 +113,7 @@ fun AppNavegar(
                 onCrearAplicacion = { navController.navigate("crear_aplicacion") },
                 onVerDetalle = { idApp -> navController.navigate("detalle_resultado/$idApp") },
                 onVerTodasAplicaciones = { navController.navigate("todas_aplicaciones/PSICOLOGO/$nombreRaw") },
+                onIrAsistencia = { navController.navigate("asistencia/PSICOLOGO/$nombreRaw") },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/PSICOLOGO/$nombreRaw") },
                 onIrPerfil = { navController.navigate("perfil/PSICOLOGO/$nombreRaw") },
                 onCerrarSesion = {
@@ -179,6 +181,50 @@ fun AppNavegar(
             )
         }
 
+        composable("ver_evaluacion/{idCuestionario}/{rolUsuario}") { backStackEntry ->
+            val idCuest = backStackEntry.arguments?.getString("idCuestionario")?.toLongOrNull() ?: 0L
+            val rol = backStackEntry.arguments?.getString("rolUsuario") ?: "PSICOLOGO"
+
+            VerEvaluacionesScreen(
+                idCuestionario = idCuest,
+                rolUsuario = rol,
+                onVolver = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            "asistencia/{rolUsuario}/{nombreUsuario}",
+            enterTransition = { fadeIn(animationSpec = tween(250)) },
+            exitTransition = { fadeOut(animationSpec = tween(250)) }
+        ) { backStackEntry ->
+            val rol = backStackEntry.arguments?.getString("rolUsuario") ?: "PSICOLOGO"
+            val nombreRaw = backStackEntry.arguments?.getString("nombreUsuario") ?: ""
+            val nombre = URLDecoder.decode(nombreRaw, StandardCharsets.UTF_8.toString())
+            val destinoHome = if (rol.equals("PROFESOR", ignoreCase = true)) {
+                "profesor_home/$nombreRaw"
+            } else {
+                "psico_home/$nombreRaw"
+            }
+
+            AsistenciaScreen(
+                rolUsuario = rol,
+                nombreUsuario = nombre,
+                onIrInicio = {
+                    navController.navigate(destinoHome) {
+                        popUpTo(destinoHome) { inclusive = false }
+                    }
+                },
+                onIrEvaluaciones = { navController.navigate("evaluaciones/$rol/$nombreRaw") },
+                onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/$rol/$nombreRaw") },
+                onIrPerfil = { navController.navigate("perfil/$rol/$nombreRaw") },
+                onVolver = {
+                    navController.navigate(destinoHome) {
+                        popUpTo(destinoHome) { inclusive = false }
+                    }
+                }
+            )
+        }
+
         // --- RUTAS CON BARRA DE NAVEGACIÓN ---
         composable(
             "todas_aplicaciones/{rolUsuario}/{nombreUsuario}",
@@ -194,7 +240,11 @@ fun AppNavegar(
                 nombreUsuario = nombre,
                 onVerDetalle = { idApp -> navController.navigate("detalle_resultado/$idApp") },
                 onIrInicio = {
-                    val destino = if (rol == "PROFESOR") "profesor_home/$nombreRaw" else "psico_home/$nombreRaw"
+                    val destino = if (rol.equals("PROFESOR", ignoreCase = true)) {
+                        "profesor_home/$nombreRaw"
+                    } else {
+                        "psico_home/$nombreRaw"
+                    }
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/$rol/$nombreRaw") },
@@ -215,9 +265,15 @@ fun AppNavegar(
                 rolUsuario = rol,
                 nombreUsuario = nombre,
                 onIrCrearEvaluacion = { navController.navigate("crear_evaluacion") },
-                onVerDetalle = { idApp -> navController.navigate("detalle_resultado/$idApp") },
+                onVerDetalle = { idCuestionario ->
+                    navController.navigate("ver_evaluacion/$idCuestionario/$rol")
+                },
                 onIrInicio = {
-                    val destino = if (rol == "PROFESOR") "profesor_home/$nombreRaw" else "psico_home/$nombreRaw"
+                    val destino = if (rol.equals("PROFESOR", ignoreCase = true)) {
+                        "profesor_home/$nombreRaw"
+                    } else {
+                        "psico_home/$nombreRaw"
+                    }
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
                 onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/$rol/$nombreRaw") },
@@ -259,7 +315,11 @@ fun AppNavegar(
                 rolUsuario = rol,
                 nombreUsuario = nombre,
                 onIrInicio = {
-                    val destino = if (rol == "PROFESOR") "profesor_home/$nombreRaw" else "psico_home/$nombreRaw"
+                    val destino = if (rol.equals("PROFESOR", ignoreCase = true)) {
+                        "profesor_home/$nombreRaw"
+                    } else {
+                        "psico_home/$nombreRaw"
+                    }
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/$rol/$nombreRaw") },

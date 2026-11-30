@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.psicoappmpaz.model.Estudiante
-import com.example.psicoappmpaz.ui.components.AppBottomBar
 import com.example.psicoappmpaz.ui.viewmodel.AsistenciaViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,21 +92,20 @@ fun AsistenciaScreen(
                         )
                     }
                 },
+                navigationIcon = {
+                    IconButton(onClick = onVolver) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver al inicio",
+                            tint = Color.White
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = Color.White
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White
                 )
-            )
-        },
-        bottomBar = {
-            AppBottomBar(
-                itemSeleccionado = 2,
-                rolUsuario = rolUsuario,
-                nombreUsuario = nombreUsuario,
-                onNavegarInicio = onIrInicio,
-                onNavegarEvaluaciones = onIrEvaluaciones,
-                onNavegarTodasAplicacionesScreen = onIrTodasAplicaciones,
-                onNavegarPerfil = onIrPerfil
             )
         }
     ) { innerPadding ->

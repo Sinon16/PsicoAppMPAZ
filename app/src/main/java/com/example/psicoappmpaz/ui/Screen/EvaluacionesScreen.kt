@@ -101,7 +101,6 @@ fun EvaluacionesScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Cabecera con título y botón 'Crear Evaluación'
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

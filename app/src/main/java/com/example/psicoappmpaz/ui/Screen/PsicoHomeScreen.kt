@@ -23,6 +23,7 @@ fun PsicoHomeScreen(
     onCrearAplicacion: () -> Unit,
     onVerDetalle: (Int) -> Unit,
     onVerTodasAplicaciones: () -> Unit,
+    onIrAsistencia: () -> Unit = {},
     onIrEvaluaciones: () -> Unit,
     onIrPerfil: () -> Unit,
     onCerrarSesion: () -> Unit,
@@ -56,17 +57,10 @@ fun PsicoHomeScreen(
                     actionIconContentColor = Color.White
                 ),
                 actions = {
-                    IconButton(onClick = { viewModel.cargarAplicaciones() }) {
+                    IconButton(onClick = onIrAsistencia) {
                         Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Actualizar",
-                            tint = Color.White
-                        )
-                    }
-                    IconButton(onClick = onVerTodasAplicaciones) {
-                        Icon(
-                            imageVector = Icons.Default.Assessment,
-                            contentDescription = "Resultados",
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "Asistencia",
                             tint = Color.White
                         )
                     }

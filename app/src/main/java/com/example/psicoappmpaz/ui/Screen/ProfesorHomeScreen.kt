@@ -26,7 +26,7 @@ import java.util.Locale
 @Composable
 fun ProfesorHomeScreen(
     nombreUsuario: String = "Docente",
-    onIrAsistencia: () -> Unit = {},
+    onIrTodasAplicaciones: () -> Unit = {},
     onIrEvaluaciones: () -> Unit = {},
     onIrPerfil: () -> Unit = {},
     onVolver: () -> Unit = {}
@@ -38,7 +38,6 @@ fun ProfesorHomeScreen(
     var cargando by remember { mutableStateOf(false) }
     var mensajeError by remember { mutableStateOf<String?>(null) }
 
-    // Evaluación seleccionada para ver las indicaciones del psicólogo
     var aplicacionSeleccionada by remember { mutableStateOf<Aplicacion?>(null) }
 
     val fechaHoy = remember {
@@ -76,7 +75,6 @@ fun ProfesorHomeScreen(
         cargarResumenAula()
     }
 
-    // Cálculos dinámicos desde BD
     val totalApps = aplicaciones.size
     val totalFinalizadas = aplicaciones.count {
         it.estado.equals("COMPLETADA", ignoreCase = true) ||
@@ -94,16 +92,16 @@ fun ProfesorHomeScreen(
         (totalPresentes * 100) / totalAsistenciaReg
     } else null
 
-    val cursoPrincipal = aplicaciones.lastOrNull()?.estudiante?.curso
-        ?: ultimasAsistenciasPorAlumno.firstOrNull()?.estudiante?.curso
+    val cursoPrincipal = aplicaciones.lastOrNull()?.estudiante?.curso?.nombre
+        ?: ultimasAsistenciasPorAlumno.firstOrNull()?.estudiante?.curso?.nombre
         ?: "Sin curso asignado"
     val instrumentoActivo = aplicaciones.lastOrNull()?.cuestionario?.titulo
         ?: "Sin instrumento activo"
 
-    // Diálogo con las indicaciones pedagógicas del psicólogo (sin datos clínicos)
     aplicacionSeleccionada?.let { app ->
         val indicaciones = app.indicacionesParaProfesor?.takeIf { it.isNotBlank() }
         val instrucciones = app.cuestionario?.instruccionesProfesor?.takeIf { it.isNotBlank() }
+        val cursoAlumno = app.estudiante?.curso?.nombre ?: "Sin curso"
 
         AlertDialog(
             onDismissRequest = { aplicacionSeleccionada = null },
@@ -123,7 +121,7 @@ fun ProfesorHomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "${app.cuestionario?.titulo ?: "Evaluación"} • ${app.estudiante?.curso ?: "Sin curso"}",
+                        text = "${app.cuestionario?.titulo ?: "Evaluación"} • $cursoAlumno",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -214,10 +212,10 @@ fun ProfesorHomeScreen(
                             tint = Color.White
                         )
                     }
-                    IconButton(onClick = onIrAsistencia) {
+                    IconButton(onClick = onIrTodasAplicaciones) {
                         Icon(
-                            imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = "Asistencia",
+                            imageVector = Icons.Default.Assessment,
+                            contentDescription = "Resultados",
                             tint = Color.White
                         )
                     }
@@ -238,7 +236,7 @@ fun ProfesorHomeScreen(
                 nombreUsuario = nombreUsuario,
                 onNavegarInicio = { /* Ya estamos en inicio */ },
                 onNavegarEvaluaciones = onIrEvaluaciones,
-                onNavegarAsistencia = onIrAsistencia,
+                onNavegarTodasAplicacionesScreen = onIrTodasAplicaciones,
                 onNavegarPerfil = onIrPerfil
             )
         }
@@ -374,19 +372,19 @@ fun ProfesorHomeScreen(
                 }
             }
 
-            // 4. Botón directo a Asistencia
+            // 4. Botón directo a Resultados
             item {
                 Button(
-                    onClick = onIrAsistencia,
+                    onClick = onIrTodasAplicaciones,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
                     shape = MaterialTheme.shapes.medium
                 ) {
-                    Icon(imageVector = Icons.Default.HowToReg, contentDescription = null)
+                    Icon(imageVector = Icons.Default.Assessment, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Pasar Asistencia del Curso",
+                        text = "Ver Resultados y Evaluaciones",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -431,7 +429,7 @@ fun ProfesorHomeScreen(
             } else {
                 items(aplicaciones.reversed(), key = { it.id }) { app ->
                     val nombreAlumno = app.estudiante?.nombre ?: "Estudiante (${app.codigoTemporal})"
-                    val curso = app.estudiante?.curso ?: "Sin curso"
+                    val curso = app.estudiante?.curso?.nombre ?: "Sin curso"
                     val tituloTest = app.cuestionario?.titulo ?: "Evaluación #${app.id}"
                     val tieneIndicaciones = !app.indicacionesParaProfesor.isNullOrBlank()
                     val esFinalizado = app.estado.equals("COMPLETADA", ignoreCase = true) ||

@@ -22,7 +22,7 @@ fun PsicoHomeScreen(
     nombreUsuario: String = "Defecto",
     onCrearAplicacion: () -> Unit,
     onVerDetalle: (Int) -> Unit,
-    onIrAsistencia: () -> Unit,
+    onVerTodasAplicaciones: () -> Unit,
     onIrEvaluaciones: () -> Unit,
     onIrPerfil: () -> Unit,
     onCerrarSesion: () -> Unit,
@@ -63,10 +63,10 @@ fun PsicoHomeScreen(
                             tint = Color.White
                         )
                     }
-                    IconButton(onClick = onIrAsistencia) {
+                    IconButton(onClick = onVerTodasAplicaciones) {
                         Icon(
-                            imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = "Asistencia",
+                            imageVector = Icons.Default.Assessment,
+                            contentDescription = "Resultados",
                             tint = Color.White
                         )
                     }
@@ -87,7 +87,7 @@ fun PsicoHomeScreen(
                 nombreUsuario = nombreUsuario,
                 onNavegarInicio = { /* Ya estamos en inicio */ },
                 onNavegarEvaluaciones = onIrEvaluaciones,
-                onNavegarAsistencia = onIrAsistencia,
+                onNavegarTodasAplicacionesScreen = onVerTodasAplicaciones,
                 onNavegarPerfil = onIrPerfil
             )
         }
@@ -232,7 +232,7 @@ fun PsicoHomeScreen(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
-                    TextButton(onClick = onIrEvaluaciones) {
+                    TextButton(onClick = onVerTodasAplicaciones) {
                         Text("Ver todas")
                     }
                 }
@@ -240,7 +240,12 @@ fun PsicoHomeScreen(
 
             if (viewModel.cargando && viewModel.aplicaciones.isEmpty()) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         CircularProgressIndicator()
                     }
                 }
@@ -253,11 +258,13 @@ fun PsicoHomeScreen(
                     )
                 }
             } else {
-                // Muestra las últimas 5 evaluaciones desde el backend (más recientes primero)
-                items(viewModel.aplicaciones.takeLast(5).reversed()) { app ->
+                // Muestra las últimas 3 evaluaciones desde el backend (más recientes primero)
+                items(viewModel.aplicaciones.takeLast(3).reversed()) { app ->
                     val tituloTest = app.cuestionario?.titulo ?: "Evaluación #${app.id}"
-                    val cursoEstudiante = app.estudiante?.curso ?: "Sin curso"
-                    val fechaMostrar = app.fechaFinalizacion?.take(10) ?: app.fechaInicio?.take(10) ?: "Reciente"
+                    val cursoEstudiante = app.estudiante?.curso?.nombre ?: "Sin curso"
+                    val fechaMostrar = app.fechaFinalizacion?.take(10)
+                        ?: app.fechaInicio?.take(10)
+                        ?: "Reciente"
                     val esCompletada = app.estado.equals("COMPLETADA", ignoreCase = true)
 
                     ElevatedCard(

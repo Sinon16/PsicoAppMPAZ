@@ -69,6 +69,25 @@ interface ApiService {
         @Body request: CrearCuestionarioRequest
     ): Response<Cuestionario>
 
+    @GET("api/cuestionarios/{id}")
+    suspend fun getCuestionarioPorId(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long
+    ): Response<Cuestionario>
+
+    @PUT("api/cuestionarios/{id}")
+    suspend fun actualizarCuestionario(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body request: CrearCuestionarioRequest
+    ): Response<Cuestionario>
+
+    @DELETE("api/cuestionarios/{id}")
+    suspend fun eliminarCuestionario(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long
+    ): Response<Unit>
+
     // ==========================================
     // 4. ESTUDIANTES Y CURSOS (EstudianteController)
     // ==========================================

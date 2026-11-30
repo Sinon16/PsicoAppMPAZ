@@ -3,8 +3,8 @@ package com.example.psicoappmpaz.ui.components
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Assignment
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-
 @Composable
 fun AppBottomBar(
     itemSeleccionado: Int,
@@ -23,9 +22,9 @@ fun AppBottomBar(
     nombreUsuario: String,
     onNavegarInicio: () -> Unit,
     onNavegarEvaluaciones: () -> Unit,
-    onNavegarAsistencia: () -> Unit,
+    onNavegarTodasAplicacionesScreen: () -> Unit,
     onNavegarPerfil: () -> Unit
-){
+) {
     NavigationBar(
         modifier = Modifier.height(60.dp),
         windowInsets = WindowInsets(0.dp)
@@ -54,16 +53,16 @@ fun AppBottomBar(
             label = { Text("Evaluaciones") }
         )
 
-        // 3. Botón Asistencia
+        // 3. Botón Resultado (Todas las Aplicaciones)
         NavigationBarItem(
             selected = itemSeleccionado == 2,
             onClick = {
                 if (itemSeleccionado != 2) {
-                    onNavegarAsistencia()
+                    onNavegarTodasAplicacionesScreen()
                 }
             },
-            icon = { Icon(Icons.Default.Group, contentDescription = "Asistencia") },
-            label = { Text("Asistencia") }
+            icon = { Icon(Icons.Default.Assessment, contentDescription = "Resultado") },
+            label = { Text("Resultado") }
         )
 
         // 4. Botón Perfil
@@ -78,5 +77,4 @@ fun AppBottomBar(
             label = { Text("Perfil") }
         )
     }
-
 }

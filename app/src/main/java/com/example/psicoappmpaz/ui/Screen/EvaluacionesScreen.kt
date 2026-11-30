@@ -27,7 +27,7 @@ fun EvaluacionesScreen(
     onIrCrearEvaluacion: () -> Unit = {},
     onVerDetalle: (Long) -> Unit = {},
     onIrInicio: () -> Unit = {},
-    onIrAsistencia: () -> Unit = {},
+    onIrTodasAplicaciones: () -> Unit = {},
     onIrPerfil: () -> Unit = {},
     onVolver: () -> Unit = {}
 ) {
@@ -89,7 +89,7 @@ fun EvaluacionesScreen(
                 nombreUsuario = nombreUsuario,
                 onNavegarInicio = onIrInicio,
                 onNavegarEvaluaciones = { /* Ya está aquí */ },
-                onNavegarAsistencia = onIrAsistencia,
+                onNavegarTodasAplicacionesScreen = onIrTodasAplicaciones,
                 onNavegarPerfil = onIrPerfil
             )
         }
@@ -141,7 +141,9 @@ fun EvaluacionesScreen(
             if (cargando && cuestionarios.isEmpty()) {
                 item {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator()
@@ -158,6 +160,7 @@ fun EvaluacionesScreen(
             } else {
                 items(cuestionarios) { eval ->
                     OutlinedCard(
+                        onClick = { onVerDetalle(eval.id) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -179,7 +182,7 @@ fun EvaluacionesScreen(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
-                                if (!eval.descripcion.isNullOrBlank()) {
+                                if (eval.descripcion.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = eval.descripcion,
@@ -196,16 +199,16 @@ fun EvaluacionesScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
-                                    eval.tiempoEstimadoMinutos?.let { mins ->
+                                    if (eval.tiempoEstimadoMinutos > 0) {
                                         Text(
-                                            text = "Duración: $mins min",
+                                            text = "Duración: ${eval.tiempoEstimadoMinutos} min",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
                                     }
-                                    eval.rangoEdad?.let { rango ->
+                                    if (eval.rangoEdad.isNotBlank()) {
                                         Text(
-                                            text = "Edad: $rango",
+                                            text = "Edad: ${eval.rangoEdad}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )

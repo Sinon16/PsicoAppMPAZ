@@ -23,14 +23,12 @@ fun AppNavegar(
     modifier: Modifier = Modifier,
     navController: NavHostController
 ) {
-    // ViewModel compartido para conservar los datos de sesión del estudiante entre pantallas
     val loginViewModel: LoginViewModel = viewModel()
 
     NavHost(
         navController = navController,
         startDestination = "login",
         modifier = modifier,
-
         enterTransition = {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Left,
@@ -113,7 +111,7 @@ fun AppNavegar(
                 nombreUsuario = nombreDecodificado,
                 onCrearAplicacion = { navController.navigate("crear_aplicacion") },
                 onVerDetalle = { idApp -> navController.navigate("detalle_resultado/$idApp") },
-                onIrAsistencia = { navController.navigate("asistencia/PSICOLOGO/$nombreRaw") },
+                onVerTodasAplicaciones = { navController.navigate("todas_aplicaciones/PSICOLOGO/$nombreRaw") },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/PSICOLOGO/$nombreRaw") },
                 onIrPerfil = { navController.navigate("perfil/PSICOLOGO/$nombreRaw") },
                 onCerrarSesion = {
@@ -132,7 +130,7 @@ fun AppNavegar(
 
             ProfesorHomeScreen(
                 nombreUsuario = nombreDecodificado,
-                onIrAsistencia = { navController.navigate("asistencia/PROFESOR/$nombreRaw") },
+                onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/PROFESOR/$nombreRaw") },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/PROFESOR/$nombreRaw") },
                 onIrPerfil = { navController.navigate("perfil/PROFESOR/$nombreRaw") },
                 onVolver = {
@@ -163,7 +161,7 @@ fun AppNavegar(
             )
         }
 
-        // --- MÓDULOS SECUNDARIOS (MINI PANTALLA FLOTANTE) ---
+        // --- MÓDULOS SECUNDARIOS ---
         dialog(
             route = "crear_aplicacion",
             dialogProperties = DialogProperties(usePlatformDefaultWidth = false)
@@ -183,7 +181,7 @@ fun AppNavegar(
 
         // --- RUTAS CON BARRA DE NAVEGACIÓN ---
         composable(
-            "asistencia/{rolUsuario}/{nombreUsuario}",
+            "todas_aplicaciones/{rolUsuario}/{nombreUsuario}",
             enterTransition = { fadeIn(animationSpec = tween(250)) },
             exitTransition = { fadeOut(animationSpec = tween(250)) }
         ) { backStackEntry ->
@@ -191,15 +189,16 @@ fun AppNavegar(
             val nombreRaw = backStackEntry.arguments?.getString("nombreUsuario") ?: ""
             val nombre = URLDecoder.decode(nombreRaw, StandardCharsets.UTF_8.toString())
 
-            AsistenciaScreen(
+            TodasAplicacionesScreen(
                 rolUsuario = rol,
                 nombreUsuario = nombre,
+                onVerDetalle = { idApp -> navController.navigate("detalle_resultado/$idApp") },
                 onIrInicio = {
                     val destino = if (rol == "PROFESOR") "profesor_home/$nombreRaw" else "psico_home/$nombreRaw"
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/$rol/$nombreRaw") },
-                onIrPerfil = { navController.navigate("perfil/$rol/$nombreRaw") },
+                onIrPerfil = { navController.navigate("perfil/$rol/$nombreRaw") }
             )
         }
 
@@ -221,7 +220,7 @@ fun AppNavegar(
                     val destino = if (rol == "PROFESOR") "profesor_home/$nombreRaw" else "psico_home/$nombreRaw"
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
-                onIrAsistencia = { navController.navigate("asistencia/$rol/$nombreRaw") },
+                onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/$rol/$nombreRaw") },
                 onIrPerfil = { navController.navigate("perfil/$rol/$nombreRaw") },
                 onVolver = { navController.popBackStack() }
             )
@@ -264,7 +263,7 @@ fun AppNavegar(
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/$rol/$nombreRaw") },
-                onIrAsistencia = { navController.navigate("asistencia/$rol/$nombreRaw") },
+                onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/$rol/$nombreRaw") },
                 onVolver = { navController.popBackStack() }
             )
         }

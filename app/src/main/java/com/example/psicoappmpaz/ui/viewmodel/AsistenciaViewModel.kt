@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.psicoappmpaz.data.models.AsistenciaRequest
 import com.example.psicoappmpaz.data.models.IdRef
-import com.example.psicoappmpaz.model.Asistencia
+import com.example.psicoappmpaz.model.Aplicacion
 import com.example.psicoappmpaz.model.Estudiante
 import com.example.psicoappmpaz.network.RetrofitClient
 import kotlinx.coroutines.launch
@@ -19,7 +19,7 @@ class AsistenciaViewModel : ViewModel() {
     var cursoSeleccionado by mutableStateOf("")
 
     var estudiantes by mutableStateOf<List<Estudiante>>(emptyList())
-    var registrosDelDia by mutableStateOf<List<Asistencia>>(emptyList())
+    var aplicaciones by mutableStateOf<List<Aplicacion>>(emptyList())
     var asistenciaMap = mutableStateMapOf<Long, Boolean>()
 
     var cargando by mutableStateOf(false)
@@ -27,133 +27,101 @@ class AsistenciaViewModel : ViewModel() {
     var mensajeError by mutableStateOf<String?>(null)
     var mensajeExito by mutableStateOf<String?>(null)
 
-    private var todosLosEstudiantes: List<Estudiante> = emptyList()
-
-    val fechaHoy: String
-        get() = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-
-    fun cargarDatosIniciales() {
+    fun cargarCursosIniciales() {
         val token = RetrofitClient.getBearerToken()
         if (token == "Bearer ") return
 
         cargando = true
         mensajeError = null
-        mensajeExito = null
 
         viewModelScope.launch {
             try {
-                val respEst = RetrofitClient.apiService.getEstudiantes(token)
-                if (respEst.isSuccessful && respEst.body() != null) {
-                    val lista = respEst.body()!!
-                    // Priorizamos estudiantes regulares; si no hay, mostramos todos
-                    val regulares = lista.filter { !it.esTemporal }
-                    todosLosEstudiantes = if (regulares.isNotEmpty()) regulares else lista
-
-                    val cursos = todosLosEstudiantes
-                        .map { it.curso }
-                        .filter { it.isNotBlank() }
-                        .distinct()
-                        .sorted()
-
-                    cursosDisponibles = cursos
-                    if (cursoSeleccionado.isBlank() || cursoSeleccionado !in cursos) {
-                        cursoSeleccionado = cursos.firstOrNull() ?: ""
-                    }
-
-                    if (cursoSeleccionado.isNotBlank()) {
-                        cargarAsistenciaDelCurso(cursoSeleccionado)
-                    } else {
-                        estudiantes = emptyList()
-                        registrosDelDia = emptyList()
-                        cargando = false
-                    }
+                val res = RetrofitClient.apiService.getCursos(token)
+                if (res.isSuccessful && !res.body().isNullOrEmpty()) {
+                    cursosDisponibles = res.body()!!.map { it.nombre }
+                    cargarEstudiantesPorCurso(cursosDisponibles.first())
                 } else {
-                    mensajeError = "Error al cargar estudiantes (${respEst.code()})"
+                    mensajeError = "No se pudieron cargar los cursos (${res.code()})"
                     cargando = false
                 }
             } catch (e: Exception) {
-                mensajeError = "Error de conexión: ${e.localizedMessage}"
+                mensajeError = "Error de conexión al cargar cursos: ${e.localizedMessage}"
                 cargando = false
             }
         }
     }
 
-    fun seleccionarCurso(curso: String) {
+    fun cargarEstudiantesPorCurso(curso: String) {
         cursoSeleccionado = curso
-        mensajeExito = null
-        mensajeError = null
-        cargarAsistenciaDelCurso(curso)
-    }
-
-    fun cargarAsistenciaDelCurso(curso: String) {
         val token = RetrofitClient.getBearerToken()
         if (token == "Bearer ") return
 
         cargando = true
         mensajeError = null
+        mensajeExito = null
 
         viewModelScope.launch {
             try {
-                val estCurso = todosLosEstudiantes.filter { it.curso == curso }
-                estudiantes = estCurso
-
-                asistenciaMap.clear()
-                // Por defecto todos presentes hasta contrastar con la BD
-                estCurso.forEach { asistenciaMap[it.id] = true }
-
-                val respAsis = RetrofitClient.apiService.getAsistencias(
-                    token = token,
-                    fecha = fechaHoy,
-                    curso = curso
-                )
-                if (respAsis.isSuccessful && respAsis.body() != null) {
-                    val registros = respAsis.body()!!
-                    registrosDelDia = registros
-                    // Sobreescribimos con el último estado guardado hoy en BD
-                    registros.forEach { reg ->
-                        reg.estudiante?.id?.let { idEst ->
-                            asistenciaMap[idEst] = reg.presente
-                        }
+                val response = RetrofitClient.apiService.getEstudiantesPorCurso(token, curso)
+                if (response.isSuccessful && response.body() != null) {
+                    val lista = response.body()!!
+                    estudiantes = lista
+                    asistenciaMap.clear()
+                    lista.forEach { est ->
+                        asistenciaMap[est.id] = true
                     }
                 } else {
-                    registrosDelDia = emptyList()
+                    mensajeError = "Error al cargar el curso (${response.code()})"
+                }
+
+                // Cargar aplicaciones para mostrar fechaInicio y fechaFinalizacion en "Ver detalles"
+                val resApps = RetrofitClient.apiService.getAplicaciones(token)
+                if (resApps.isSuccessful && resApps.body() != null) {
+                    aplicaciones = resApps.body()!!
                 }
             } catch (e: Exception) {
-                mensajeError = "Error al consultar asistencia: ${e.localizedMessage}"
+                mensajeError = "Error de conexión: ${e.localizedMessage}"
             } finally {
                 cargando = false
             }
         }
     }
 
-    fun guardarAsistencia() {
+    fun obtenerUltimaAplicacion(estudianteId: Long): Aplicacion? {
+        return aplicaciones.lastOrNull { it.estudiante?.id == estudianteId }
+    }
+
+    fun guardarAsistencia(idRegistrador: Long = RetrofitClient.currentUserId) {
         val token = RetrofitClient.getBearerToken()
-        if (token == "Bearer " || estudiantes.isEmpty()) return
+        if (token == "Bearer " || asistenciaMap.isEmpty()) return
 
         guardando = true
         mensajeError = null
         mensajeExito = null
 
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val fechaHoy = sdf.format(Date())
+
         viewModelScope.launch {
             try {
-                val listaAsistencias = estudiantes.map { est ->
+                val listaAsistencias = asistenciaMap.map { (idEstudiante, presente) ->
                     AsistenciaRequest(
                         fecha = fechaHoy,
-                        presente = asistenciaMap[est.id] ?: false,
-                        estudiante = IdRef(est.id),
-                        registradoPor = null
+                        presente = presente,
+                        estudiante = IdRef(idEstudiante),
+                        registradoPor = IdRef(idRegistrador)
                     )
                 }
 
                 val response = RetrofitClient.apiService.registrarAsistencias(token, listaAsistencias)
-                if (response.isSuccessful && response.body() != null) {
-                    registrosDelDia = response.body()!!
-                    mensajeExito = "Asistencia de $cursoSeleccionado guardada ($fechaHoy)."
+
+                if (response.isSuccessful) {
+                    mensajeExito = "Asistencia guardada correctamente"
                 } else {
                     mensajeError = "Error al guardar asistencia (${response.code()})"
                 }
             } catch (e: Exception) {
-                mensajeError = "Error de conexión al guardar: ${e.localizedMessage}"
+                mensajeError = "Error al guardar asistencia: ${e.localizedMessage}"
             } finally {
                 guardando = false
             }

@@ -30,6 +30,7 @@ import com.example.psicoappmpaz.ui.viewmodel.EvaluacionesViewModel
 @Composable
 fun DetalleResultadoScreen(
     idAplicacion: Long = 0L,
+    mostrarPuntaje: Boolean = true,
     onVolver: () -> Unit,
     viewModel: EvaluacionesViewModel = viewModel()
 ) {
@@ -230,7 +231,7 @@ private fun ResumenAplicacionCard(app: Aplicacion) {
                         )
                         app.estudiante?.curso?.let { curso ->
                             Text(
-                                text = "Curso: $curso",
+                                text = "Curso: ${curso.nombre}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline
                             )

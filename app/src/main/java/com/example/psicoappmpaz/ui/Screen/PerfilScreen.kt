@@ -27,7 +27,7 @@ fun PerfilScreen(
     nombreUsuario: String = "",
     onIrInicio: () -> Unit = {},
     onIrEvaluaciones: () -> Unit = {},
-    onIrAsistencia: () -> Unit = {},
+    onIrTodasAplicaciones: () -> Unit = {},
     onVolver: () -> Unit = {}
 ) {
     var activarNotificaciones by remember { mutableStateOf(true) }
@@ -63,7 +63,7 @@ fun PerfilScreen(
                 nombreUsuario = nombreUsuario,
                 onNavegarInicio = onIrInicio,
                 onNavegarEvaluaciones = onIrEvaluaciones,
-                onNavegarAsistencia = onIrAsistencia,
+                onNavegarTodasAplicacionesScreen = onIrTodasAplicaciones,
                 onNavegarPerfil = { /* Ya está aquí */ }
             )
         }

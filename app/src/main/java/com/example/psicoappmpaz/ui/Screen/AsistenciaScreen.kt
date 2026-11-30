@@ -4,11 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,99 +23,48 @@ import com.example.psicoappmpaz.ui.viewmodel.AsistenciaViewModel
 fun AsistenciaScreen(
     rolUsuario: String = "Defecto",
     nombreUsuario: String = "",
+    viewModel: AsistenciaViewModel = viewModel(),
     onIrInicio: () -> Unit = {},
     onIrEvaluaciones: () -> Unit = {},
+    onIrTodasAplicaciones: () -> Unit = {},
     onIrPerfil: () -> Unit = {},
-    onVolver: () -> Unit = {},
-    viewModel: AsistenciaViewModel = viewModel()
+    onVolver: () -> Unit = {}
 ) {
     var menuCursoAbierto by remember { mutableStateOf(false) }
-    var mostrarDetalleCurso by remember { mutableStateOf(false) }
     var estudianteDetalle by remember { mutableStateOf<Estudiante?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.cargarDatosIniciales()
+        viewModel.cargarCursosIniciales()
     }
 
-    // Diálogo: Detalle de asistencia del curso en BD
-    if (mostrarDetalleCurso) {
-        val presentes = viewModel.estudiantes.count { viewModel.asistenciaMap[it.id] == true }
-        val ausentes = viewModel.estudiantes.size - presentes
-
-        AlertDialog(
-            onDismissRequest = { mostrarDetalleCurso = false },
-            title = { Text("Detalle de Asistencia", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Curso: ${viewModel.cursoSeleccionado}", fontWeight = FontWeight.SemiBold)
-                    Text("Fecha: ${viewModel.fechaHoy}")
-                    Text("Presentes: $presentes  |  Ausentes: $ausentes")
-                    HorizontalDivider()
-                    if (viewModel.registrosDelDia.isEmpty()) {
-                        Text(
-                            text = "Aún no hay registros guardados hoy en la base de datos para este curso.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    } else {
-                        Text(
-                            text = "Registros en BD hoy (${viewModel.registrosDelDia.size}):",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        // Muestra el último registro por estudiante
-                        val ultimosPorAlumno = viewModel.registrosDelDia
-                            .groupBy { it.estudiante?.id }
-                            .mapValues { it.value.last() }
-                            .values
-
-                        ultimosPorAlumno.forEach { reg ->
-                            val nombreEst = reg.estudiante?.nombre ?: "Estudiante"
-                            val estado = if (reg.presente) "Presente" else "Ausente"
-                            val registrador = reg.registradoPor?.nombreCompleto?.let { " (por $it)" } ?: ""
-                            Text(
-                                text = "• $nombreEst: $estado$registrador",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { mostrarDetalleCurso = false }) {
-                    Text("Cerrar")
-                }
-            }
-        )
-    }
-
-    // Diálogo: Detalle individual del estudiante
+    // Diálogo de detalles del estudiante con fecha de inicio y término del test (sin puntaje)
     estudianteDetalle?.let { est ->
-        val presenteActual = viewModel.asistenciaMap[est.id] ?: false
-        val ultimoRegistroBD = viewModel.registrosDelDia.lastOrNull { it.estudiante?.id == est.id }
+        val app = viewModel.obtenerUltimaAplicacion(est.id)
+        val presente = viewModel.asistenciaMap[est.id] ?: false
 
         AlertDialog(
             onDismissRequest = { estudianteDetalle = null },
             title = { Text(est.nombre, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("ID Estudiante: #${est.id}")
-                    Text("Curso: ${est.curso}")
-                    Text("Tipo: ${if (est.esTemporal) "Temporal" else "Regular"}")
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    Text(
-                        text = "Estado marcado hoy (${viewModel.fechaHoy}): ${if (presenteActual) "Presente" else "Ausente"}",
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = if (ultimoRegistroBD != null) {
-                            "Guardado en BD: ${if (ultimoRegistroBD.presente) "Presente" else "Ausente"}"
-                        } else {
-                            "Guardado en BD: Sin registro hoy todavía"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Curso: ${viewModel.cursoSeleccionado}")
+                    Text("Asistencia hoy: ${if (presente) "Presente" else "Ausente"}")
+                    HorizontalDivider()
+                    if (app != null) {
+                        Text(
+                            text = "Evaluación: ${app.cuestionario?.titulo ?: "Asignada"}",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text("Código: ${app.codigoTemporal}")
+                        Text("Estado: ${app.estado}")
+                        Text("Fecha de inicio: ${app.fechaInicio ?: "Aún no iniciada"}")
+                        Text("Fecha de finalización: ${app.fechaFinalizacion ?: "Pendiente de finalizar"}")
+                    } else {
+                        Text(
+                            text = "Este estudiante aún no tiene evaluaciones registradas.",
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -146,15 +92,6 @@ fun AsistenciaScreen(
                         )
                     }
                 },
-                actions = {
-                    IconButton(onClick = { viewModel.cargarDatosIniciales() }) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Actualizar",
-                            tint = Color.White
-                        )
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = Color.White
@@ -168,7 +105,7 @@ fun AsistenciaScreen(
                 nombreUsuario = nombreUsuario,
                 onNavegarInicio = onIrInicio,
                 onNavegarEvaluaciones = onIrEvaluaciones,
-                onNavegarAsistencia = { /* Ya está aquí */ },
+                onNavegarTodasAplicacionesScreen = onIrTodasAplicaciones,
                 onNavegarPerfil = onIrPerfil
             )
         }
@@ -179,41 +116,41 @@ fun AsistenciaScreen(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // Selector de curso desde BD
-            if (viewModel.cursosDisponibles.isNotEmpty()) {
-                ExposedDropdownMenuBox(
+            // Selector de Curso
+            ExposedDropdownMenuBox(
+                expanded = menuCursoAbierto,
+                onExpandedChange = { menuCursoAbierto = !menuCursoAbierto }
+            ) {
+                OutlinedTextField(
+                    value = viewModel.cursoSeleccionado.ifEmpty { "Cargando cursos..." },
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Seleccionar Curso") },
+                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuCursoAbierto) },
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
                     expanded = menuCursoAbierto,
-                    onExpandedChange = { menuCursoAbierto = !menuCursoAbierto }
+                    onDismissRequest = { menuCursoAbierto = false }
                 ) {
-                    OutlinedTextField(
-                        value = viewModel.cursoSeleccionado,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Seleccionar Curso") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuCursoAbierto) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = menuCursoAbierto,
-                        onDismissRequest = { menuCursoAbierto = false }
-                    ) {
-                        viewModel.cursosDisponibles.forEach { curso ->
-                            DropdownMenuItem(
-                                text = { Text(curso) },
-                                onClick = {
-                                    menuCursoAbierto = false
-                                    viewModel.seleccionarCurso(curso)
-                                }
-                            )
-                        }
+                    viewModel.cursosDisponibles.forEach { curso ->
+                        DropdownMenuItem(
+                            text = { Text(curso) },
+                            onClick = {
+                                menuCursoAbierto = false
+                                viewModel.cargarEstudiantesPorCurso(curso)
+                            }
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Cabecera resumen del curso
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Resumen de presentes
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
@@ -221,138 +158,79 @@ fun AsistenciaScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = if (viewModel.cursoSeleccionado.isNotBlank()) {
-                                    "Curso: ${viewModel.cursoSeleccionado}"
-                                } else {
-                                    "Sin curso seleccionado"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Presentes: ${viewModel.estudiantes.count { viewModel.asistenciaMap[it.id] == true }} de ${viewModel.estudiantes.size} • ${viewModel.fechaHoy}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                    TextButton(onClick = { mostrarDetalleCurso = true }) {
-                        Text("Ver detalles")
-                    }
-                }
-            }
-
-            // Mensajes de feedback
-            viewModel.mensajeExito?.let { msg ->
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    color = Color(0xFFE8F5E9),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = Color(0xFF2E7D32),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(msg, color = Color(0xFF2E7D32), style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text(
+                        text = "Presentes: ${viewModel.asistenciaMap.values.count { it }} de ${viewModel.estudiantes.size}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = viewModel.cursoSeleccionado,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 
             viewModel.mensajeError?.let { err ->
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = err,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text(text = err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            viewModel.mensajeExito?.let { ok ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = ok, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            when {
-                viewModel.cargando -> {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
+            if (viewModel.cargando) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
-
-                viewModel.estudiantes.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No hay estudiantes registrados en este curso.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                    }
+            } else if (viewModel.estudiantes.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("No hay estudiantes registrados en ${viewModel.cursoSeleccionado}")
                 }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(viewModel.estudiantes, key = { it.id }) { est ->
-                            val presente = viewModel.asistenciaMap[est.id] ?: false
-                            ElevatedCard(
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(viewModel.estudiantes, key = { it.id }) { estudiante ->
+                        val presente = viewModel.asistenciaMap[estudiante.id] ?: false
+                        ElevatedCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.asistenciaMap[estudiante.id] = !presente }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
+                                    .padding(14.dp)
                                     .fillMaxWidth()
-                                    .clickable { viewModel.asistenciaMap[est.id] = !presente }
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .padding(14.dp)
-                                        .fillMaxWidth()
-                                ) {
-                                    Checkbox(
-                                        checked = presente,
-                                        onCheckedChange = { viewModel.asistenciaMap[est.id] = it }
+                                Checkbox(
+                                    checked = presente,
+                                    onCheckedChange = { viewModel.asistenciaMap[estudiante.id] = it }
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = estudiante.nombre,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
                                     )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = est.nombre,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = if (presente) "Estado: Presente" else "Estado: Ausente",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (presente) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                    TextButton(onClick = { estudianteDetalle = est }) {
-                                        Text("Ver detalles")
-                                    }
+                                    Text(
+                                        text = if (presente) "Estado: Presente" else "Estado: Ausente",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                                TextButton(onClick = { estudianteDetalle = estudiante }) {
+                                    Text("Ver detalles")
                                 }
                             }
                         }
@@ -364,7 +242,7 @@ fun AsistenciaScreen(
 
             Button(
                 onClick = { viewModel.guardarAsistencia() },
-                enabled = viewModel.estudiantes.isNotEmpty() && !viewModel.guardando && !viewModel.cargando,
+                enabled = !viewModel.guardando && viewModel.estudiantes.isNotEmpty(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -372,11 +250,9 @@ fun AsistenciaScreen(
                 if (viewModel.guardando) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Guardando...")
                 } else {
                     Text(text = "Guardar Asistencia")
                 }

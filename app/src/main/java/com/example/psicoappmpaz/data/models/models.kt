@@ -9,6 +9,7 @@ data class LoginRequest(
 )
 
 data class AuthResponse(
+    val id: Long? = null,
     val token: String,
     val username: String? = null,
     val nombreCompleto: String? = null,
@@ -56,6 +57,9 @@ data class FeedbackRequest(
 data class AsistenciaRequest(
     val fecha: String, // Formato "YYYY-MM-DD"
     val presente: Boolean,
+    val estado: String = if (presente) "ASISTIDO" else "PENDIENTE",
+    val fechaInicio: String? = null,
+    val fechaTermino: String? = null,
     val estudiante: IdRef,
     val registradoPor: IdRef? = null
 )
@@ -63,7 +67,6 @@ data class AsistenciaRequest(
 // ==========================================
 // 5. CREAR CUESTIONARIO Y PREGUNTAS
 // ==========================================
-// CORREGIDO: Ajustado a Pregunta.java (enunciado, orden)
 data class CrearPreguntaRequest(
     val enunciado: String,
     val orden: Int
@@ -82,9 +85,8 @@ data class CrearCuestionarioRequest(
 // ==========================================
 // 6. CREAR ESTUDIANTE TEMPORAL
 // ==========================================
-// CORREGIDO: Ajustado a Estudiante.java (nombre, curso, esTemporal)
 data class CrearEstudianteRequest(
     val nombre: String,
-    val curso: String,
+    val curso: IdRef? = null,
     val esTemporal: Boolean = true
 )

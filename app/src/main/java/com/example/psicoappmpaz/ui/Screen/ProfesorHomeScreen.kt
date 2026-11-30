@@ -7,13 +7,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.psicoappmpaz.ui.components.AppBottomBar
+import com.example.psicoappmpaz.ui.viewmodel.HomeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -22,8 +25,26 @@ fun ProfesorHomeScreen(
     onIrAsistencia: () -> Unit = {},
     onIrEvaluaciones: () -> Unit = {},
     onIrPerfil: () -> Unit = {},
-    onVolver: () -> Unit = {}
+    onVolver: () -> Unit = {},
+    viewModel: HomeViewModel = viewModel()
 ) {
+    LaunchedEffect(Unit) {
+        viewModel.cargarAplicaciones()
+    }
+
+    val totalEvaluaciones = viewModel.aplicaciones.size
+    val totalCompletadas = viewModel.totalCompletadas
+    val totalEnCurso = viewModel.totalEnCurso
+    val progreso = if (totalEvaluaciones > 0) {
+        totalCompletadas.toFloat() / totalEvaluaciones.toFloat()
+    } else {
+        0f
+    }
+
+    val ultimaApp = viewModel.aplicaciones.lastOrNull()
+    val cursoActivo = ultimaApp?.estudiante?.curso ?: "Sin curso activo"
+    val instrumentoActivo = ultimaApp?.cuestionario?.titulo ?: "Sin instrumento activo"
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -47,6 +68,13 @@ fun ProfesorHomeScreen(
                     actionIconContentColor = Color.White
                 ),
                 actions = {
+                    IconButton(onClick = { viewModel.cargarAplicaciones() }) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Actualizar",
+                            tint = Color.White
+                        )
+                    }
                     IconButton(onClick = onIrAsistencia) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
@@ -83,7 +111,7 @@ fun ProfesorHomeScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Cabecera igual a PsicoHomeScreen
+            // 1. Cabecera
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -103,7 +131,7 @@ fun ProfesorHomeScreen(
                 )
             }
 
-            // 2. Tarjetas de Resumen Técnico
+            // 2. Tarjetas de Resumen Técnico Dinámicas
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -132,11 +160,11 @@ fun ProfesorHomeScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "15 / 20",
+                                text = "$totalCompletadas / $totalEvaluaciones",
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(text = "alumnos hoy", style = MaterialTheme.typography.bodySmall)
+                            Text(text = "evaluaciones", style = MaterialTheme.typography.bodySmall)
                         }
                     }
 
@@ -151,23 +179,23 @@ fun ProfesorHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Asistencia",
+                                    text = "En curso",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Icon(
-                                    imageVector = Icons.Default.Group,
+                                    imageVector = Icons.Default.Schedule,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "90%",
+                                text = "$totalEnCurso",
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(text = "4° Básico A", style = MaterialTheme.typography.bodySmall)
+                            Text(text = "pendientes", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -178,25 +206,25 @@ fun ProfesorHomeScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Curso: 4° Básico A",
+                            text = "Curso: $cursoActivo",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Instrumento activo: Cuestionario de Convivencia Escolar",
+                            text = "Instrumento activo: $instrumentoActivo",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         LinearProgressIndicator(
-                            progress = { 0.75f },
+                            progress = { progreso },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Proceso: 15 / 20 alumnos finalizaron el cuestionario",
+                            text = "Proceso: $totalCompletadas / $totalEvaluaciones alumnos finalizaron el cuestionario",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -223,7 +251,7 @@ fun ProfesorHomeScreen(
                 }
             }
 
-            // 5. Lista de Estado Técnico en Sala (sin puntajes ni respuestas)
+            // 5. Lista de Estado Técnico en Sala (desde backend, sin puntajes ni respuestas)
             item {
                 Text(
                     text = "Estado técnico en sala",
@@ -232,40 +260,65 @@ fun ProfesorHomeScreen(
                 )
             }
 
-            items(listaEstadoSalaDemo) { alumno ->
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
+            if (viewModel.cargando && viewModel.aplicaciones.isEmpty()) {
+                item {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = alumno.codigoFicticio,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${alumno.curso} - ${alumno.detalleTecnico}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
-                        Surface(
-                            color = if (alumno.estado == "Finalizado")
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.surfaceVariant,
-                            shape = MaterialTheme.shapes.small
+                        CircularProgressIndicator()
+                    }
+                }
+            } else if (viewModel.aplicaciones.isEmpty()) {
+                item {
+                    Text(
+                        text = viewModel.mensajeError ?: "No hay sesiones activas registradas aún.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            } else {
+                items(viewModel.aplicaciones.takeLast(10).reversed()) { app ->
+                    val curso = app.estudiante?.curso ?: "Sin curso"
+                    val esCompletada = app.estado.equals("COMPLETADA", ignoreCase = true) ||
+                            app.estado.equals("REVISADA", ignoreCase = true)
+
+                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = alumno.estado,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Estudiante ${app.codigoTemporal}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "$curso • ${app.cuestionario?.titulo ?: "Evaluación"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
+                            Surface(
+                                color = if (esCompletada)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(
+                                    text = if (esCompletada) "Finalizado" else "En curso",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         }
                     }
                 }
@@ -275,19 +328,6 @@ fun ProfesorHomeScreen(
         }
     }
 }
-
-private data class EstadoSalaDemo(
-    val codigoFicticio: String,
-    val curso: String,
-    val detalleTecnico: String,
-    val estado: String
-)
-
-private val listaEstadoSalaDemo = listOf(
-    EstadoSalaDemo("Estudiante EST-001", "4° Básico A", "Asistencia: Presente", "Finalizado"),
-    EstadoSalaDemo("Estudiante EST-002", "4° Básico A", "Asistencia: Presente", "En curso"),
-    EstadoSalaDemo("Estudiante EST-003", "4° Básico A", "Asistencia: Presente", "Finalizado")
-)
 
 @Preview(showBackground = true)
 @Composable

@@ -23,11 +23,12 @@ fun CrearAplicacionScreen(
     viewModel: CrearAplicacionViewModel = viewModel(),
     onVolver: () -> Unit
 ) {
+    var menuCursoDesplegado by remember { mutableStateOf(false) }
+    var menuEstudianteDesplegado by remember { mutableStateOf(false) }
     var menuEvaluacionDesplegado by remember { mutableStateOf(false) }
 
-    // Cargar catálogo al abrir la pantalla
     LaunchedEffect(Unit) {
-        viewModel.cargarCuestionarios()
+        viewModel.cargarDatosIniciales()
     }
 
     if (viewModel.creacionExitosa) {
@@ -36,7 +37,7 @@ fun CrearAplicacionScreen(
             title = { Text("Evaluación Asignada") },
             text = {
                 Text(
-                    "Se creó el acceso para '${viewModel.nombreEstudiante}' (${viewModel.cursoEstudiante}).\n\n" +
+                    "Se creó el acceso para '${viewModel.estudianteSeleccionado?.nombre ?: ""}' (${viewModel.cursoSeleccionado}).\n\n" +
                             "Código de ingreso: ${viewModel.codigoTemporal}\n" +
                             "Vigencia: ${viewModel.diasVigencia} ${if (viewModel.diasVigencia == 1) "día" else "días"}"
                 )
@@ -106,26 +107,83 @@ fun CrearAplicacionScreen(
                 )
             }
 
-            OutlinedTextField(
-                value = viewModel.nombreEstudiante,
-                onValueChange = { viewModel.nombreEstudiante = it },
-                label = { Text("Nombre o Alias del Estudiante") },
-                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                enabled = !viewModel.cargando
-            )
+            // 1. Selector de Curso
+            ExposedDropdownMenuBox(
+                expanded = menuCursoDesplegado,
+                onExpandedChange = { menuCursoDesplegado = !menuCursoDesplegado }
+            ) {
+                OutlinedTextField(
+                    value = viewModel.cursoSeleccionado,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Curso") },
+                    leadingIcon = { Icon(Icons.Default.Class, contentDescription = null) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuCursoDesplegado) },
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth()
+                )
 
-            OutlinedTextField(
-                value = viewModel.cursoEstudiante,
-                onValueChange = { viewModel.cursoEstudiante = it },
-                label = { Text("Curso (Ej: 4° Básico A)") },
-                leadingIcon = { Icon(Icons.Default.Class, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                enabled = !viewModel.cargando
-            )
+                ExposedDropdownMenu(
+                    expanded = menuCursoDesplegado,
+                    onDismissRequest = { menuCursoDesplegado = false }
+                ) {
+                    viewModel.cursosDisponibles.forEach { curso ->
+                        DropdownMenuItem(
+                            text = { Text(curso) },
+                            onClick = {
+                                viewModel.cargarEstudiantesPorCurso(curso)
+                                menuCursoDesplegado = false
+                            }
+                        )
+                    }
+                }
+            }
 
+            // 2. Selector de Estudiante del Curso
+            ExposedDropdownMenuBox(
+                expanded = menuEstudianteDesplegado,
+                onExpandedChange = {
+                    if (viewModel.estudiantesDelCurso.isNotEmpty()) {
+                        menuEstudianteDesplegado = !menuEstudianteDesplegado
+                    }
+                }
+            ) {
+                val textoEstudiante = when {
+                    viewModel.cargandoEstudiantes -> "Cargando estudiantes..."
+                    viewModel.estudianteSeleccionado != null -> viewModel.estudianteSeleccionado!!.nombre
+                    else -> "Sin estudiantes en este curso"
+                }
+
+                OutlinedTextField(
+                    value = textoEstudiante,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Estudiante") },
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuEstudianteDesplegado) },
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth()
+                )
+
+                ExposedDropdownMenu(
+                    expanded = menuEstudianteDesplegado,
+                    onDismissRequest = { menuEstudianteDesplegado = false }
+                ) {
+                    viewModel.estudiantesDelCurso.forEach { est ->
+                        DropdownMenuItem(
+                            text = { Text(est.nombre) },
+                            onClick = {
+                                viewModel.estudianteSeleccionado = est
+                                menuEstudianteDesplegado = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 3. Código Temporal
             OutlinedTextField(
                 value = viewModel.codigoTemporal,
                 onValueChange = { viewModel.codigoTemporal = it },
@@ -136,6 +194,7 @@ fun CrearAplicacionScreen(
                 enabled = !viewModel.cargando
             )
 
+            // 4. Selector de Evaluación
             ExposedDropdownMenuBox(
                 expanded = menuEvaluacionDesplegado,
                 onExpandedChange = { menuEvaluacionDesplegado = !menuEvaluacionDesplegado }
@@ -168,6 +227,7 @@ fun CrearAplicacionScreen(
                 }
             }
 
+            // 5. Vigencia
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Vigencia del Código",
@@ -204,16 +264,12 @@ fun CrearAplicacionScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             Button(
-                onClick = {
-                    // Puedes pasar aquí el ID real del psicólogo si lo tienes guardado en preferencias
-                    viewModel.crearEstudianteYAplicacion(idUsuarioResponsable = 1L)
-                },
+                onClick = { viewModel.crearAplicacion() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
-                enabled = viewModel.nombreEstudiante.isNotBlank() &&
-                        viewModel.cursoEstudiante.isNotBlank() &&
+                enabled = viewModel.estudianteSeleccionado != null &&
                         viewModel.codigoTemporal.isNotBlank() &&
                         viewModel.cuestionarioSeleccionado != null &&
                         !viewModel.cargando

@@ -70,8 +70,13 @@ interface ApiService {
     ): Response<Cuestionario>
 
     // ==========================================
-    // 4. ESTUDIANTES (EstudianteController)
+    // 4. ESTUDIANTES Y CURSOS (EstudianteController)
     // ==========================================
+    @GET("api/estudiantes/cursos")
+    suspend fun getCursos(
+        @Header("Authorization") token: String
+    ): Response<List<CursoEstudiante>>
+
     @GET("api/estudiantes")
     suspend fun getEstudiantes(
         @Header("Authorization") token: String

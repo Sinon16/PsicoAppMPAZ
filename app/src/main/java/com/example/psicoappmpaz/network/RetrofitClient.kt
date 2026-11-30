@@ -43,6 +43,7 @@ object RetrofitClient {
 
     // Almacén en memoria del JWT para compartirlo entre pantallas/ViewModels
     var authToken: String? = null
+    var currentUserId: Long = 1L
     var currentUserNombre: String = ""
     var currentUserRol: String = ""
 

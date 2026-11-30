@@ -49,6 +49,7 @@ class LoginViewModel : ViewModel() {
                 if (response.isSuccessful && response.body() != null) {
                     val auth = response.body()!!
                     RetrofitClient.authToken = auth.token
+                    RetrofitClient.currentUserId = auth.id ?: 1L
 
                     val nombre = auth.nombreCompleto ?: usuarioText.trim()
                     val rol = auth.rol ?: "PSICOLOGO"

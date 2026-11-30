@@ -2,5 +2,6 @@
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.compose) apply false
-    id("com.google.devtools.ksp") version "2.0.21-1.0.28" apply false
+    // Comentado temporalmente por incompatibilidad con Kotlin 2.2.10 (Room aún no se usa)
+    // id("com.google.devtools.ksp") version "2.0.21-1.0.28" apply false
 }

@@ -3,20 +3,24 @@ package com.example.psicoappmpaz.ui.screen
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.psicoappmpaz.model.Aplicacion
+import com.example.psicoappmpaz.model.Asistencia
+import com.example.psicoappmpaz.network.RetrofitClient
 import com.example.psicoappmpaz.ui.components.AppBottomBar
-import com.example.psicoappmpaz.ui.viewmodel.HomeViewModel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,25 +29,160 @@ fun ProfesorHomeScreen(
     onIrAsistencia: () -> Unit = {},
     onIrEvaluaciones: () -> Unit = {},
     onIrPerfil: () -> Unit = {},
-    onVolver: () -> Unit = {},
-    viewModel: HomeViewModel = viewModel()
+    onVolver: () -> Unit = {}
 ) {
+    val scope = rememberCoroutineScope()
+
+    var aplicaciones by remember { mutableStateOf<List<Aplicacion>>(emptyList()) }
+    var asistenciasHoy by remember { mutableStateOf<List<Asistencia>>(emptyList()) }
+    var cargando by remember { mutableStateOf(false) }
+    var mensajeError by remember { mutableStateOf<String?>(null) }
+
+    // Evaluación seleccionada para ver las indicaciones del psicólogo
+    var aplicacionSeleccionada by remember { mutableStateOf<Aplicacion?>(null) }
+
+    val fechaHoy = remember {
+        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+    }
+
+    fun cargarResumenAula() {
+        val token = RetrofitClient.getBearerToken()
+        if (token == "Bearer ") return
+
+        scope.launch {
+            cargando = true
+            mensajeError = null
+            try {
+                val respApps = RetrofitClient.apiService.getAplicaciones(token)
+                if (respApps.isSuccessful && respApps.body() != null) {
+                    aplicaciones = respApps.body()!!
+                } else {
+                    mensajeError = "Error al cargar evaluaciones (${respApps.code()})"
+                }
+
+                val respAsis = RetrofitClient.apiService.getAsistencias(token, fechaHoy)
+                if (respAsis.isSuccessful && respAsis.body() != null) {
+                    asistenciasHoy = respAsis.body()!!
+                }
+            } catch (e: Exception) {
+                mensajeError = "Error de conexión: ${e.localizedMessage}"
+            } finally {
+                cargando = false
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
-        viewModel.cargarAplicaciones()
+        cargarResumenAula()
     }
 
-    val totalEvaluaciones = viewModel.aplicaciones.size
-    val totalCompletadas = viewModel.totalCompletadas
-    val totalEnCurso = viewModel.totalEnCurso
-    val progreso = if (totalEvaluaciones > 0) {
-        totalCompletadas.toFloat() / totalEvaluaciones.toFloat()
-    } else {
-        0f
+    // Cálculos dinámicos desde BD
+    val totalApps = aplicaciones.size
+    val totalFinalizadas = aplicaciones.count {
+        it.estado.equals("COMPLETADA", ignoreCase = true) ||
+                it.estado.equals("REVISADA", ignoreCase = true)
     }
+    val progresoApps = if (totalApps > 0) totalFinalizadas.toFloat() / totalApps.toFloat() else 0f
 
-    val ultimaApp = viewModel.aplicaciones.lastOrNull()
-    val cursoActivo = ultimaApp?.estudiante?.curso ?: "Sin curso activo"
-    val instrumentoActivo = ultimaApp?.cuestionario?.titulo ?: "Sin instrumento activo"
+    val ultimasAsistenciasPorAlumno = asistenciasHoy
+        .groupBy { it.estudiante?.id }
+        .mapValues { it.value.last() }
+        .values
+    val totalAsistenciaReg = ultimasAsistenciasPorAlumno.size
+    val totalPresentes = ultimasAsistenciasPorAlumno.count { it.presente }
+    val porcentajeAsistencia = if (totalAsistenciaReg > 0) {
+        (totalPresentes * 100) / totalAsistenciaReg
+    } else null
+
+    val cursoPrincipal = aplicaciones.lastOrNull()?.estudiante?.curso
+        ?: ultimasAsistenciasPorAlumno.firstOrNull()?.estudiante?.curso
+        ?: "Sin curso asignado"
+    val instrumentoActivo = aplicaciones.lastOrNull()?.cuestionario?.titulo
+        ?: "Sin instrumento activo"
+
+    // Diálogo con las indicaciones pedagógicas del psicólogo (sin datos clínicos)
+    aplicacionSeleccionada?.let { app ->
+        val indicaciones = app.indicacionesParaProfesor?.takeIf { it.isNotBlank() }
+        val instrucciones = app.cuestionario?.instruccionesProfesor?.takeIf { it.isNotBlank() }
+
+        AlertDialog(
+            onDismissRequest = { aplicacionSeleccionada = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Assignment,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = app.estudiante?.nombre ?: app.codigoTemporal,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "${app.cuestionario?.titulo ?: "Evaluación"} • ${app.estudiante?.curso ?: "Sin curso"}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Estado técnico: ${app.estado}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    HorizontalDivider()
+
+                    Text(
+                        text = "Indicaciones del psicólogo para el aula:",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = indicaciones
+                                ?: "El psicólogo aún no ha registrado indicaciones pedagógicas para esta evaluación.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+
+                    if (instrucciones != null) {
+                        Text(
+                            text = "Pauta de aplicación en sala:",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = instrucciones,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Text(
+                        text = "Nota PIE: Las respuestas individuales y puntajes clínicos son confidenciales.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { aplicacionSeleccionada = null }) {
+                    Text("Entendido")
+                }
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -68,7 +207,7 @@ fun ProfesorHomeScreen(
                     actionIconContentColor = Color.White
                 ),
                 actions = {
-                    IconButton(onClick = { viewModel.cargarAplicaciones() }) {
+                    IconButton(onClick = { cargarResumenAula() }) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Actualizar",
@@ -125,13 +264,13 @@ fun ProfesorHomeScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Resumen general del curso (sin acceso a resultados clínicos).",
+                    text = "Avance general e indicaciones pedagógicas del psicólogo.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            // 2. Tarjetas de Resumen Técnico Dinámicas
+            // 2. Tarjetas de Resumen Técnico desde BD
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -160,7 +299,7 @@ fun ProfesorHomeScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "$totalCompletadas / $totalEvaluaciones",
+                                text = "$totalFinalizadas / $totalApps",
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -179,23 +318,26 @@ fun ProfesorHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "En curso",
+                                    text = "Asistencia",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Icon(
-                                    imageVector = Icons.Default.Schedule,
+                                    imageVector = Icons.Default.Group,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "$totalEnCurso",
+                                text = porcentajeAsistencia?.let { "$it%" } ?: "—",
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(text = "pendientes", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                text = if (totalAsistenciaReg > 0) "$totalPresentes de $totalAsistenciaReg hoy" else "Sin registro hoy",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
                 }
@@ -206,7 +348,7 @@ fun ProfesorHomeScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Curso: $cursoActivo",
+                            text = "Curso: $cursoPrincipal",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -217,14 +359,14 @@ fun ProfesorHomeScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         LinearProgressIndicator(
-                            progress = { progreso },
+                            progress = { progresoApps },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Proceso: $totalCompletadas / $totalEvaluaciones alumnos finalizaron el cuestionario",
+                            text = "Proceso: $totalFinalizadas / $totalApps evaluaciones finalizadas",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -251,16 +393,23 @@ fun ProfesorHomeScreen(
                 }
             }
 
-            // 5. Lista de Estado Técnico en Sala (desde backend, sin puntajes ni respuestas)
+            // 5. Lista de Estado Técnico e Indicaciones del Psicólogo
             item {
-                Text(
-                    text = "Estado técnico en sala",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        text = "Estado e indicaciones del psicólogo",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Toca un alumno para leer las recomendaciones para el aula",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
             }
 
-            if (viewModel.cargando && viewModel.aplicaciones.isEmpty()) {
+            if (cargando && aplicaciones.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier
@@ -271,53 +420,94 @@ fun ProfesorHomeScreen(
                         CircularProgressIndicator()
                     }
                 }
-            } else if (viewModel.aplicaciones.isEmpty()) {
+            } else if (aplicaciones.isEmpty()) {
                 item {
                     Text(
-                        text = viewModel.mensajeError ?: "No hay sesiones activas registradas aún.",
+                        text = mensajeError ?: "No hay evaluaciones registradas aún.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.outline
                     )
                 }
             } else {
-                items(viewModel.aplicaciones.takeLast(10).reversed()) { app ->
+                items(aplicaciones.reversed(), key = { it.id }) { app ->
+                    val nombreAlumno = app.estudiante?.nombre ?: "Estudiante (${app.codigoTemporal})"
                     val curso = app.estudiante?.curso ?: "Sin curso"
-                    val esCompletada = app.estado.equals("COMPLETADA", ignoreCase = true) ||
+                    val tituloTest = app.cuestionario?.titulo ?: "Evaluación #${app.id}"
+                    val tieneIndicaciones = !app.indicacionesParaProfesor.isNullOrBlank()
+                    val esFinalizado = app.estado.equals("COMPLETADA", ignoreCase = true) ||
                             app.estado.equals("REVISADA", ignoreCase = true)
 
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Estudiante ${app.codigoTemporal}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "$curso • ${app.cuestionario?.titulo ?: "Evaluación"}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                            }
-                            Surface(
-                                color = if (esCompletada)
-                                    MaterialTheme.colorScheme.primaryContainer
-                                else
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                shape = MaterialTheme.shapes.small
+                    ElevatedCard(
+                        onClick = { aplicacionSeleccionada = app },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = if (esCompletada) "Finalizado" else "En curso",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = nombreAlumno,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "$curso • $tituloTest",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                                Surface(
+                                    color = if (esFinalizado)
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    else
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        text = app.estado,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Surface(
+                                color = if (tieneIndicaciones) {
+                                    Color(0xFFE8F5E9)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = if (tieneIndicaciones) Color(0xFF2E7D32) else MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (tieneIndicaciones) {
+                                            "Indicaciones: ${app.indicacionesParaProfesor}"
+                                        } else {
+                                            "Sin indicaciones del psicólogo todavía"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (tieneIndicaciones) Color(0xFF1B5E20) else MaterialTheme.colorScheme.outline,
+                                        maxLines = 2
+                                    )
+                                }
                             }
                         }
                     }
@@ -327,10 +517,4 @@ fun ProfesorHomeScreen(
             item { Spacer(modifier = Modifier.height(8.dp)) }
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun ProfesorHomePreview() {
-    ProfesorHomeScreen()
 }

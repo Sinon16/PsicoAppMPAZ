@@ -206,10 +206,10 @@ fun ProfesorHomeScreen(
                     actionIconContentColor = Color.White
                 ),
                 actions = {
-                    IconButton(onClick = onIrTodasAplicaciones) {
+                    IconButton(onClick = onIrAsistencia) {
                         Icon(
-                            imageVector = Icons.Default.Assessment,
-                            contentDescription = "Resultados",
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "Asistencia",
                             tint = Color.White
                         )
                     }
@@ -385,7 +385,7 @@ fun ProfesorHomeScreen(
                 }
             }
 
-            // 5. Lista de Estado Técnico e Indicaciones del Psicólogo
+            // 5. Lista de Estado Técnico e Indicaciones del Psicólogo (máx. 3 recientes)
             item {
                 Column {
                     Text(
@@ -421,7 +421,7 @@ fun ProfesorHomeScreen(
                     )
                 }
             } else {
-                items(aplicaciones.reversed(), key = { it.id }) { app ->
+                items(aplicaciones.reversed().take(3), key = { it.id }) { app ->
                     val nombreAlumno = app.estudiante?.nombre ?: "Estudiante (${app.codigoTemporal})"
                     val curso = app.estudiante?.curso?.nombre ?: "Sin curso"
                     val tituloTest = app.cuestionario?.titulo ?: "Evaluación #${app.id}"

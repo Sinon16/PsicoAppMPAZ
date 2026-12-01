@@ -26,8 +26,10 @@ fun TodasAplicacionesScreen(
     onIrInicio: () -> Unit,
     onIrEvaluaciones: () -> Unit,
     onIrPerfil: () -> Unit,
+    onIrAsistencia: () -> Unit = {},
     viewModel: HomeViewModel = viewModel()
 ) {
+    val esProfesor = rolUsuario.equals("PROFESOR", ignoreCase = true)
     val filtros = listOf("TODAS", "PENDIENTE", "COMPLETADA", "REVISADA")
     var filtroSeleccionado by remember { mutableStateOf("TODAS") }
 
@@ -44,7 +46,12 @@ fun TodasAplicacionesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Resultados", fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        text = if (esProfesor) "Interpretación de Resultados" else "Resultados",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 actions = {
                     IconButton(onClick = { viewModel.cargarAplicaciones() }) {
                         Icon(
@@ -62,12 +69,14 @@ fun TodasAplicacionesScreen(
         },
         bottomBar = {
             AppBottomBar(
-                itemSeleccionado = 2,
+                itemSeleccionado = if (esProfesor) -1 else 2,
                 rolUsuario = rolUsuario,
                 nombreUsuario = nombreUsuario,
                 onNavegarInicio = onIrInicio,
                 onNavegarEvaluaciones = onIrEvaluaciones,
-                onNavegarTodasAplicacionesScreen = {},
+                onNavegarTodasAplicacionesScreen = {
+                    if (esProfesor) onIrAsistencia()
+                },
                 onNavegarPerfil = onIrPerfil
             )
         }
@@ -128,30 +137,56 @@ fun TodasAplicacionesScreen(
                                 onClick = { onVerDetalle(app.id.toInt()) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .padding(16.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "$tituloTest (${app.codigoTemporal})",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "$estudiante • $fecha",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (esProfesor) tituloTest else "$tituloTest (${app.codigoTemporal})",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "$estudiante • $fecha",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.outline
+                                            )
+                                        }
+                                        AssistChip(
+                                            onClick = { onVerDetalle(app.id.toInt()) },
+                                            label = { Text(app.estado.uppercase()) }
                                         )
                                     }
-                                    AssistChip(
-                                        onClick = { onVerDetalle(app.id.toInt()) },
-                                        label = { Text(app.estado.uppercase()) }
-                                    )
+
+                                    // Vista diferenciada en tarjeta según rol
+                                    if (esProfesor) {
+                                        val textoInterp = app.interpretacionPuntaje?.takeIf { it.isNotBlank() }
+                                            ?: app.observacionesPsicologo?.takeIf { it.isNotBlank() }
+                                            ?: "Sin interpretación registrada todavía"
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Interpretación: $textoInterp",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 2
+                                        )
+                                    } else if (app.puntajeTotal != null) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = "Puntaje total: ${app.puntajeTotal} pts",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
                             }
                         }

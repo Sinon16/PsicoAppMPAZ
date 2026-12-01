@@ -46,7 +46,12 @@ fun DetalleResultadoScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Detalle de Resultados", fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        text = if (esPsicologo) "Detalle de Resultados" else "Interpretación de Resultados",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
                         Icon(
@@ -95,96 +100,111 @@ fun DetalleResultadoScreen(
 
                 else -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        // Resumen superior del estudiante y la evaluación
-                        ResumenAplicacionCard(app = app)
+                        // Resumen superior (el puntaje solo se muestra al psicólogo)
+                        ResumenAplicacionCard(
+                            app = app,
+                            mostrarPuntaje = esPsicologo && mostrarPuntaje
+                        )
 
-                        // Pestañas: Respuestas | Interpretación | Informe técnico
-                        TabRow(selectedTabIndex = viewModel.tabDetalleIndex) {
-                            pestanas.forEachIndexed { index, titulo ->
-                                Tab(
-                                    selected = viewModel.tabDetalleIndex == index,
-                                    onClick = { viewModel.tabDetalleIndex = index },
-                                    text = {
-                                        Text(
-                                            text = titulo,
-                                            fontWeight = if (viewModel.tabDetalleIndex == index) {
-                                                FontWeight.Bold
-                                            } else {
-                                                FontWeight.Normal
-                                            }
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        // Mensajes de estado al guardar
-                        viewModel.mensajeExito?.let { msg ->
-                            Surface(
-                                color = Color(0xFFE8F5E9),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = Color(0xFF2E7D32)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = msg,
-                                        color = Color(0xFF2E7D32),
-                                        style = MaterialTheme.typography.bodySmall
+                        if (esPsicologo) {
+                            // Psicólogo: ve las 3 pestañas completas y puede editar
+                            TabRow(selectedTabIndex = viewModel.tabDetalleIndex) {
+                                pestanas.forEachIndexed { index, titulo ->
+                                    Tab(
+                                        selected = viewModel.tabDetalleIndex == index,
+                                        onClick = { viewModel.tabDetalleIndex = index },
+                                        text = {
+                                            Text(
+                                                text = titulo,
+                                                fontWeight = if (viewModel.tabDetalleIndex == index) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.Normal
+                                                }
+                                            )
+                                        }
                                     )
                                 }
                             }
-                        }
 
-                        viewModel.mensajeError?.let { msg ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.errorContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = msg,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(12.dp)
+                            viewModel.mensajeExito?.let { msg ->
+                                Surface(
+                                    color = Color(0xFFE8F5E9),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color(0xFF2E7D32)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = msg,
+                                            color = Color(0xFF2E7D32),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                            }
+
+                            viewModel.mensajeError?.let { msg ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = msg,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+                            }
+
+                            when (viewModel.tabDetalleIndex) {
+                                0 -> TabRespuestas(respuestas = app.respuestas)
+                                1 -> TabNotasProfesionales(
+                                    titulo = "Interpretación Clínica",
+                                    descripcion = "Registro reservado para el análisis profesional del psicólogo.",
+                                    interpretacionAutomatica = app.interpretacionPuntaje,
+                                    valorTexto = viewModel.textoInterpretacionClinica,
+                                    onValueChange = { viewModel.textoInterpretacionClinica = it },
+                                    editable = true,
+                                    guardando = viewModel.guardandoNotas,
+                                    onGuardar = { viewModel.guardarNotasProfesionales() }
+                                )
+                                2 -> TabNotasProfesionales(
+                                    titulo = "Informe Técnico para el Docente",
+                                    descripcion = "Indicaciones, sugerencias de apoyo y adaptaciones para el aula.",
+                                    interpretacionAutomatica = null,
+                                    valorTexto = viewModel.textoInformeTecnicoProfesor,
+                                    onValueChange = { viewModel.textoInformeTecnicoProfesor = it },
+                                    editable = true,
+                                    guardando = viewModel.guardandoNotas,
+                                    onGuardar = { viewModel.guardarNotasProfesionales() }
                                 )
                             }
-                        }
-
-                        // Contenido dinámico por pestaña
-                        when (viewModel.tabDetalleIndex) {
-                            0 -> TabRespuestas(respuestas = app.respuestas)
-                            1 -> TabNotasProfesionales(
-                                titulo = "Interpretación Clínica",
-                                descripcion = "Registro reservado para el análisis profesional del psicólogo.",
+                        } else {
+                            // Profesor: solo ve la interpretación en modo lectura (sin puntaje ni respuestas)
+                            TabNotasProfesionales(
+                                titulo = "Interpretación",
+                                descripcion = "Interpretación registrada por el psicólogo. Las respuestas individuales y puntajes son confidenciales.",
                                 interpretacionAutomatica = app.interpretacionPuntaje,
                                 valorTexto = viewModel.textoInterpretacionClinica,
-                                onValueChange = { viewModel.textoInterpretacionClinica = it },
-                                editable = esPsicologo,
-                                guardando = viewModel.guardandoNotas,
-                                onGuardar = { viewModel.guardarNotasProfesionales() }
-                            )
-                            2 -> TabNotasProfesionales(
-                                titulo = "Informe Técnico para el Docente",
-                                descripcion = "Indicaciones, sugerencias de apoyo y adaptaciones para el aula.",
-                                interpretacionAutomatica = null,
-                                valorTexto = viewModel.textoInformeTecnicoProfesor,
-                                onValueChange = { viewModel.textoInformeTecnicoProfesor = it },
-                                editable = esPsicologo,
-                                guardando = viewModel.guardandoNotas,
-                                onGuardar = { viewModel.guardarNotasProfesionales() }
+                                onValueChange = {},
+                                editable = false,
+                                guardando = false,
+                                onGuardar = {}
                             )
                         }
                     }
@@ -195,7 +215,10 @@ fun DetalleResultadoScreen(
 }
 
 @Composable
-private fun ResumenAplicacionCard(app: Aplicacion) {
+private fun ResumenAplicacionCard(
+    app: Aplicacion,
+    mostrarPuntaje: Boolean = true
+) {
     val colorEstado = when (app.estado.uppercase()) {
         "REVISADA" -> Color(0xFF2E7D32)
         "COMPLETADA" -> Color(0xFF1565C0)
@@ -280,12 +303,14 @@ private fun ResumenAplicacionCard(app: Aplicacion) {
                     )
                 }
 
-                Text(
-                    text = "Puntaje: ${app.puntajeTotal?.toString() ?: "—"}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                if (mostrarPuntaje) {
+                    Text(
+                        text = "Puntaje: ${app.puntajeTotal?.toString() ?: "—"}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -416,11 +441,11 @@ private fun TabNotasProfesionales(
             value = valorTexto,
             onValueChange = onValueChange,
             readOnly = !editable,
-            label = { Text(if (editable) "Escribe aquí tus notas..." else "Notas registradas") },
+            label = { Text(if (editable) "Escribe aquí tus notas..." else "Interpretación registrada") },
             placeholder = {
                 Text(
                     if (editable) "Ingresa observaciones clínicas o indicaciones..."
-                    else "Sin registro todavía."
+                    else "Sin interpretación registrada todavía."
                 )
             },
             modifier = Modifier

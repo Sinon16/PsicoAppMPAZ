@@ -249,7 +249,8 @@ fun AppNavegar(
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/$rol/$nombreRaw") },
-                onIrPerfil = { navController.navigate("perfil/$rol/$nombreRaw") }
+                onIrPerfil = { navController.navigate("perfil/$rol/$nombreRaw") },
+                onIrAsistencia = { navController.navigate("asistencia/$rol/$nombreRaw") }
             )
         }
 

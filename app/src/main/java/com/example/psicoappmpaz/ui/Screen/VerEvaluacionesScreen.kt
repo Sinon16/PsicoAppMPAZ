@@ -1,4 +1,4 @@
-package com.example.psicoappmpaz.ui.Screen
+package com.example.psicoappmpaz.ui.screen
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn

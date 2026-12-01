@@ -132,6 +132,7 @@ fun AppNavegar(
 
             ProfesorHomeScreen(
                 nombreUsuario = nombreDecodificado,
+                onIrAsistencia = { navController.navigate("asistencia/PROFESOR/$nombreRaw") },
                 onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/PROFESOR/$nombreRaw") },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/PROFESOR/$nombreRaw") },
                 onIrPerfil = { navController.navigate("perfil/PROFESOR/$nombreRaw") },
@@ -276,7 +277,14 @@ fun AppNavegar(
                     }
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
-                onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/$rol/$nombreRaw") },
+                onIrTodasAplicaciones = {
+                    val destino = if (rol.equals("PROFESOR", ignoreCase = true)) {
+                        "asistencia/$rol/$nombreRaw"
+                    } else {
+                        "todas_aplicaciones/$rol/$nombreRaw"
+                    }
+                    navController.navigate(destino)
+                },
                 onIrPerfil = { navController.navigate("perfil/$rol/$nombreRaw") },
                 onVolver = { navController.popBackStack() }
             )
@@ -323,7 +331,14 @@ fun AppNavegar(
                     navController.navigate(destino) { popUpTo("login") { inclusive = false } }
                 },
                 onIrEvaluaciones = { navController.navigate("evaluaciones/$rol/$nombreRaw") },
-                onIrTodasAplicaciones = { navController.navigate("todas_aplicaciones/$rol/$nombreRaw") },
+                onIrTodasAplicaciones = {
+                    val destino = if (rol.equals("PROFESOR", ignoreCase = true)) {
+                        "asistencia/$rol/$nombreRaw"
+                    } else {
+                        "todas_aplicaciones/$rol/$nombreRaw"
+                    }
+                    navController.navigate(destino)
+                },
                 onVolver = { navController.popBackStack() }
             )
         }

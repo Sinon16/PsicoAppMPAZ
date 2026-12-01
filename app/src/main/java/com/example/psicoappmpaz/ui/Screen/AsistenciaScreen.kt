@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.psicoappmpaz.model.Estudiante
 import com.example.psicoappmpaz.ui.viewmodel.AsistenciaViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,13 +38,44 @@ fun AsistenciaScreen(
     onVolver: () -> Unit = {}
 ) {
     var menuCursoAbierto by remember { mutableStateOf(false) }
+    var mostrarSelectorFecha by remember { mutableStateOf(false) }
     var estudianteDetalle by remember { mutableStateOf<Estudiante?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.cargarCursosIniciales()
     }
 
-    // Diálogo de detalles del estudiante con fecha de inicio y término del test (sin puntaje)
+    // Selector de fecha (DatePickerDialog)
+    if (mostrarSelectorFecha) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { mostrarSelectorFecha = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply {
+                                timeZone = TimeZone.getTimeZone("UTC")
+                            }
+                            viewModel.cambiarFecha(sdf.format(Date(millis)))
+                        }
+                        mostrarSelectorFecha = false
+                    }
+                ) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarSelectorFecha = false }) {
+                    Text("Cancelar")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    // Diálogo de detalles del estudiante (sin puntaje)
     estudianteDetalle?.let { est ->
         val app = viewModel.obtenerUltimaAplicacion(est.id)
         val presente = viewModel.asistenciaMap[est.id] ?: false
@@ -48,7 +86,8 @@ fun AsistenciaScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Curso: ${viewModel.cursoSeleccionado}")
-                    Text("Asistencia hoy: ${if (presente) "Presente" else "Ausente"}")
+                    Text("Fecha consultada: ${viewModel.fechaSeleccionada}")
+                    Text("Asistencia: ${if (presente) "Presente" else "Ausente"}")
                     HorizontalDivider()
                     if (app != null) {
                         Text(
@@ -115,41 +154,85 @@ fun AsistenciaScreen(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // Selector de Curso
-            ExposedDropdownMenuBox(
-                expanded = menuCursoAbierto,
-                onExpandedChange = { menuCursoAbierto = !menuCursoAbierto }
+            // Fila de filtros: Curso + Fecha
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = viewModel.cursoSeleccionado.ifEmpty { "Cargando cursos..." },
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Seleccionar Curso") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuCursoAbierto) },
-                    modifier = Modifier
-                        .menuAnchor()
-                        .fillMaxWidth()
-                )
-                ExposedDropdownMenu(
+                ExposedDropdownMenuBox(
                     expanded = menuCursoAbierto,
-                    onDismissRequest = { menuCursoAbierto = false }
+                    onExpandedChange = { menuCursoAbierto = !menuCursoAbierto },
+                    modifier = Modifier.weight(1.3f)
                 ) {
-                    viewModel.cursosDisponibles.forEach { curso ->
-                        DropdownMenuItem(
-                            text = { Text(curso) },
-                            onClick = {
-                                menuCursoAbierto = false
-                                viewModel.cargarEstudiantesPorCurso(curso)
-                            }
-                        )
+                    OutlinedTextField(
+                        value = viewModel.cursoSeleccionado.ifEmpty { "Cargando..." },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Curso") },
+                        leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuCursoAbierto) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = menuCursoAbierto,
+                        onDismissRequest = { menuCursoAbierto = false }
+                    ) {
+                        viewModel.cursosDisponibles.forEach { curso ->
+                            DropdownMenuItem(
+                                text = { Text(curso) },
+                                onClick = {
+                                    menuCursoAbierto = false
+                                    viewModel.cargarEstudiantesPorCurso(curso)
+                                }
+                            )
+                        }
                     }
                 }
+
+                OutlinedTextField(
+                    value = viewModel.fechaSeleccionada,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Fecha") },
+                    trailingIcon = {
+                        IconButton(onClick = { mostrarSelectorFecha = true }) {
+                            Icon(Icons.Default.DateRange, contentDescription = "Cambiar fecha")
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { mostrarSelectorFecha = true }
+                )
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Buscador por alumno específico dentro del curso
+            OutlinedTextField(
+                value = viewModel.textoBusqueda,
+                onValueChange = { viewModel.textoBusqueda = it },
+                label = { Text("Buscar estudiante por nombre") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (viewModel.textoBusqueda.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.textoBusqueda = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda")
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Resumen de presentes
+            // Resumen de presentes y estado en BD
+            val totalPresentes = viewModel.estudiantes.count { viewModel.asistenciaMap[it.id] == true }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
@@ -161,14 +244,26 @@ fun AsistenciaScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Presentes: ${viewModel.asistenciaMap.values.count { it }} de ${viewModel.estudiantes.size}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            text = "Presentes: $totalPresentes de ${viewModel.estudiantes.size}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (viewModel.tieneRegistroGuardado) {
+                                "Asistencia cargada desde BD"
+                            } else {
+                                "Sin registro guardado en esta fecha"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                        )
+                    }
                     Text(
                         text = viewModel.cursoSeleccionado,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -180,10 +275,12 @@ fun AsistenciaScreen(
 
             viewModel.mensajeExito?.let { ok ->
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = ok, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text(text = ok, color = Color(0xFF2E7D32), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            val listaMostrar = viewModel.estudiantesFiltrados
 
             if (viewModel.cargando) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -193,12 +290,19 @@ fun AsistenciaScreen(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text("No hay estudiantes registrados en ${viewModel.cursoSeleccionado}")
                 }
+            } else if (listaMostrar.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "No se encontró ningún alumno con '${viewModel.textoBusqueda}'",
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(viewModel.estudiantes, key = { it.id }) { estudiante ->
+                    items(listaMostrar, key = { it.id }) { estudiante ->
                         val presente = viewModel.asistenciaMap[estudiante.id] ?: false
                         ElevatedCard(
                             modifier = Modifier
@@ -225,7 +329,7 @@ fun AsistenciaScreen(
                                     Text(
                                         text = if (presente) "Estado: Presente" else "Estado: Ausente",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = if (presente) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
                                     )
                                 }
                                 TextButton(onClick = { estudianteDetalle = estudiante }) {
@@ -253,7 +357,7 @@ fun AsistenciaScreen(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text(text = "Guardar Asistencia")
+                    Text(text = if (viewModel.tieneRegistroGuardado) "Actualizar Asistencia" else "Guardar Asistencia")
                 }
             }
         }

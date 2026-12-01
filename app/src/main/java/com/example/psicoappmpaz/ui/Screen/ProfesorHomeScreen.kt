@@ -26,6 +26,7 @@ import java.util.Locale
 @Composable
 fun ProfesorHomeScreen(
     nombreUsuario: String = "Docente",
+    onIrAsistencia: () -> Unit = {},
     onIrTodasAplicaciones: () -> Unit = {},
     onIrEvaluaciones: () -> Unit = {},
     onIrPerfil: () -> Unit = {},
@@ -205,13 +206,6 @@ fun ProfesorHomeScreen(
                     actionIconContentColor = Color.White
                 ),
                 actions = {
-                    IconButton(onClick = { cargarResumenAula() }) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Actualizar",
-                            tint = Color.White
-                        )
-                    }
                     IconButton(onClick = onIrTodasAplicaciones) {
                         Icon(
                             imageVector = Icons.Default.Assessment,
@@ -236,7 +230,7 @@ fun ProfesorHomeScreen(
                 nombreUsuario = nombreUsuario,
                 onNavegarInicio = { /* Ya estamos en inicio */ },
                 onNavegarEvaluaciones = onIrEvaluaciones,
-                onNavegarTodasAplicacionesScreen = onIrTodasAplicaciones,
+                onNavegarTodasAplicacionesScreen = onIrAsistencia,
                 onNavegarPerfil = onIrPerfil
             )
         }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
@@ -25,6 +26,8 @@ fun AppBottomBar(
     onNavegarTodasAplicacionesScreen: () -> Unit,
     onNavegarPerfil: () -> Unit
 ) {
+    val esProfesor = rolUsuario.equals("PROFESOR", ignoreCase = true)
+
     NavigationBar(
         modifier = Modifier.height(60.dp),
         windowInsets = WindowInsets(0.dp)
@@ -53,7 +56,7 @@ fun AppBottomBar(
             label = { Text("Evaluaciones") }
         )
 
-        // 3. Botón Resultado (Todas las Aplicaciones)
+        // 3. Botón Asistencia (Profesor) / Resultado (Psicólogo)
         NavigationBarItem(
             selected = itemSeleccionado == 2,
             onClick = {
@@ -61,8 +64,13 @@ fun AppBottomBar(
                     onNavegarTodasAplicacionesScreen()
                 }
             },
-            icon = { Icon(Icons.Default.Assessment, contentDescription = "Resultado") },
-            label = { Text("Resultado") }
+            icon = {
+                Icon(
+                    imageVector = if (esProfesor) Icons.Default.CalendarMonth else Icons.Default.Assessment,
+                    contentDescription = if (esProfesor) "Asistencia" else "Resultado"
+                )
+            },
+            label = { Text(if (esProfesor) "Asistencia" else "Resultado") }
         )
 
         // 4. Botón Perfil

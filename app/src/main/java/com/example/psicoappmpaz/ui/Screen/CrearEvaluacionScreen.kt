@@ -25,11 +25,20 @@ fun CrearEvaluacionScreen(
 ) {
     val opcionesEscala = listOf("Muy bien", "Bien", "Medio", "Mal", "Muy mal")
 
+    var rangoEdad by remember { mutableStateOf("6 - 14 años") }
+    var tiempoMinutos by remember { mutableStateOf("15") }
+    var instruccionesProfesor by remember { mutableStateOf("") }
+    var especificacionesPsicologo by remember { mutableStateOf("") }
+
     if (viewModel.fueGuardado) {
         AlertDialog(
             onDismissRequest = onVolver,
             title = { Text("Evaluación Guardada") },
-            text = { Text("El cuestionario '${viewModel.tituloEvaluacion}' con ${viewModel.listaPreguntas.size} preguntas ya está disponible en el catálogo.") },
+            text = {
+                Text(
+                    "El cuestionario '${viewModel.tituloEvaluacion}' con ${viewModel.listaPreguntas.size} preguntas ya está disponible en el catálogo."
+                )
+            },
             confirmButton = {
                 Button(onClick = onVolver) {
                     Text("Aceptar")
@@ -63,7 +72,8 @@ fun CrearEvaluacionScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             item {
                 Text(
@@ -95,6 +105,53 @@ fun CrearEvaluacionScreen(
                     enabled = !viewModel.cargando
                 )
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = rangoEdad,
+                        onValueChange = { rangoEdad = it },
+                        label = { Text("Rango de edad") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        enabled = !viewModel.cargando
+                    )
+
+                    OutlinedTextField(
+                        value = tiempoMinutos,
+                        onValueChange = { tiempoMinutos = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Duración (min)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        enabled = !viewModel.cargando
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = instruccionesProfesor,
+                    onValueChange = { instruccionesProfesor = it },
+                    label = { Text("Instrucciones para el profesor (opcional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    enabled = !viewModel.cargando
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = especificacionesPsicologo,
+                    onValueChange = { especificacionesPsicologo = it },
+                    label = { Text("Especificaciones técnicas psicólogo (opcional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    enabled = !viewModel.cargando
+                )
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
@@ -112,7 +169,11 @@ fun CrearEvaluacionScreen(
                         onClick = { viewModel.agregarPregunta() },
                         enabled = !viewModel.cargando
                     ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Agregar pregunta")
                     }
@@ -122,10 +183,14 @@ fun CrearEvaluacionScreen(
             itemsIndexed(viewModel.listaPreguntas) { index, pregunta ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
@@ -145,7 +210,11 @@ fun CrearEvaluacionScreen(
                                     onClick = { viewModel.eliminarPregunta(index) },
                                     enabled = !viewModel.cargando
                                 ) {
-                                    Icon(imageVector = Icons.Default.Delete, contentDescription = "Eliminar", tint = MaterialTheme.colorScheme.error)
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Eliminar",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
                             }
                         }
@@ -187,19 +256,35 @@ fun CrearEvaluacionScreen(
 
             item {
                 viewModel.mensajeError?.let { err ->
-                    Text(text = err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = err,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
                 Button(
-                    onClick = { viewModel.guardarCuestionario() },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    onClick = {
+                        viewModel.guardarCuestionario(
+                            instruccionesProfesor = instruccionesProfesor,
+                            especificacionesTecnicasPsicologo = especificacionesPsicologo,
+                            rangoEdad = rangoEdad,
+                            tiempoEstimadoMinutos = tiempoMinutos.toIntOrNull() ?: 15
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
                     enabled = viewModel.tituloEvaluacion.isNotBlank() &&
                             viewModel.listaPreguntas.all { it.enunciado.isNotBlank() } &&
                             !viewModel.cargando
                 ) {
                     if (viewModel.cargando) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = Color.White
+                        )
                     } else {
                         Text("Guardar Evaluación", style = MaterialTheme.typography.titleMedium)
                     }

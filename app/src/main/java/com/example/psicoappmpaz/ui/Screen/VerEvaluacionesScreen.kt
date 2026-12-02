@@ -55,7 +55,14 @@ fun VerEvaluacionesScreen(
 
     fun cargarCuestionario() {
         val token = RetrofitClient.getBearerToken()
-        if (token == "Bearer ") return
+        if (token == "Bearer ") {
+            mensajeError = "Sesión no válida. Vuelve a iniciar sesión."
+            return
+        }
+        if (idCuestionario <= 0L) {
+            mensajeError = "ID de cuestionario inválido."
+            return
+        }
 
         scope.launch {
             cargando = true
@@ -64,24 +71,25 @@ fun VerEvaluacionesScreen(
                 val res = RetrofitClient.apiService.getCuestionarioPorId(token, idCuestionario)
                 if (res.isSuccessful && res.body() != null) {
                     val data = res.body()!!
+                    val minutos = data.tiempoEstimadoMinutos ?: 0
                     cuestionario = data
-                    tituloEdit = data.titulo
-                    descripcionEdit = data.descripcion
-                    rangoEdadEdit = data.rangoEdad
-                    tiempoMinutosEdit = if (data.tiempoEstimadoMinutos > 0) data.tiempoEstimadoMinutos.toString() else "15"
-                    instruccionesProfesorEdit = data.instruccionesProfesor
-                    especificacionesPsicologoEdit = data.especificacionesTecnicasPsicologo
+                    tituloEdit = data.titulo.orEmpty()
+                    descripcionEdit = data.descripcion.orEmpty()
+                    rangoEdadEdit = data.rangoEdad.orEmpty()
+                    tiempoMinutosEdit = if (minutos > 0) minutos.toString() else "15"
+                    instruccionesProfesorEdit = data.instruccionesProfesor.orEmpty()
+                    especificacionesPsicologoEdit = data.especificacionesTecnicasPsicologo.orEmpty()
                     preguntasEdit.clear()
                     preguntasEdit.addAll(
                         data.preguntas
                             .sortedBy { it.orden }
-                            .map { it.enunciado }
+                            .map { it.enunciado.orEmpty() }
                     )
                 } else {
                     mensajeError = "Error al cargar el cuestionario (${res.code()})"
                 }
             } catch (e: Exception) {
-                mensajeError = "Error de conexión: ${e.localizedMessage}"
+                mensajeError = "Error de conexión: ${e.localizedMessage ?: "Error inesperado"}"
             } finally {
                 cargando = false
             }
@@ -105,6 +113,9 @@ fun VerEvaluacionesScreen(
             return
         }
 
+        val minutosActuales = actual.tiempoEstimadoMinutos ?: 0
+        val edadActual = actual.rangoEdad.orEmpty()
+
         scope.launch {
             guardando = true
             mensajeError = null
@@ -115,8 +126,10 @@ fun VerEvaluacionesScreen(
                     descripcion = descripcionEdit.trim(),
                     instruccionesProfesor = instruccionesProfesorEdit.trim().ifBlank { null },
                     especificacionesTecnicasPsicologo = especificacionesPsicologoEdit.trim().ifBlank { null },
-                    rangoEdad = rangoEdadEdit.trim().ifBlank { actual.rangoEdad.ifBlank { "6 - 14 años" } },
-                    tiempoEstimadoMinutos = tiempoMinutosEdit.toIntOrNull() ?: actual.tiempoEstimadoMinutos.takeIf { it > 0 } ?: 15,
+                    rangoEdad = rangoEdadEdit.trim().ifBlank { edadActual.ifBlank { "6 - 14 años" } },
+                    tiempoEstimadoMinutos = tiempoMinutosEdit.toIntOrNull()
+                        ?: minutosActuales.takeIf { it > 0 }
+                        ?: 15,
                     preguntas = preguntasLimpias
                 )
                 val res = RetrofitClient.apiService.actualizarCuestionario(token, actual.id, request)
@@ -129,7 +142,7 @@ fun VerEvaluacionesScreen(
                     mensajeError = "Error al actualizar cuestionario (${res.code()})"
                 }
             } catch (e: Exception) {
-                mensajeError = "Error de red al guardar: ${e.localizedMessage}"
+                mensajeError = "Error de red al guardar: ${e.localizedMessage ?: "Error inesperado"}"
             } finally {
                 guardando = false
             }
@@ -150,11 +163,11 @@ fun VerEvaluacionesScreen(
                     mostrarDialogoEliminar = false
                     onVolver()
                 } else {
-                    mensajeError = "No se pudo eliminar (${res.code()}). Verifica si tiene evaluaciones asignadas."
+                    mensajeError = "No se pudo eliminar (${res.code()}). Verifica si tiene evaluaciones asignadas o tus permisos."
                     mostrarDialogoEliminar = false
                 }
             } catch (e: Exception) {
-                mensajeError = "Error de red al eliminar: ${e.localizedMessage}"
+                mensajeError = "Error de red al eliminar: ${e.localizedMessage ?: "Error inesperado"}"
                 mostrarDialogoEliminar = false
             } finally {
                 eliminando = false
@@ -179,7 +192,7 @@ fun VerEvaluacionesScreen(
             title = { Text("Eliminar cuestionario", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "¿Estás seguro de que deseas eliminar '${cuestionario?.titulo ?: "este cuestionario"}'? Esta acción no se puede deshacer."
+                    "¿Estás seguro de que deseas eliminar '${cuestionario?.titulo.orEmpty().ifBlank { "este cuestionario" }}'? Esta acción no se puede deshacer."
                 )
             },
             confirmButton = {
@@ -298,6 +311,12 @@ fun VerEvaluacionesScreen(
 
                 else -> {
                     val actual = cuestionario!!
+                    val descripcionActual = actual.descripcion.orEmpty()
+                    val rangoEdadActual = actual.rangoEdad.orEmpty()
+                    val minutosActuales = actual.tiempoEstimadoMinutos ?: 0
+                    val instruccionesActuales = actual.instruccionesProfesor.orEmpty()
+                    val especificacionesActuales = actual.especificacionesTecnicasPsicologo.orEmpty()
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -405,32 +424,32 @@ fun VerEvaluacionesScreen(
                                         )
                                     } else {
                                         Text(
-                                            text = actual.titulo,
+                                            text = actual.titulo.orEmpty(),
                                             style = MaterialTheme.typography.headlineSmall,
                                             fontWeight = FontWeight.Bold
                                         )
-                                        if (actual.descripcion.isNotBlank()) {
+                                        if (descripcionActual.isNotBlank()) {
                                             Text(
-                                                text = actual.descripcion,
+                                                text = descripcionActual,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         HorizontalDivider()
                                         Text(
-                                            text = "Rango de edad: ${actual.rangoEdad.ifBlank { "No especificado" }} • Duración: ${if (actual.tiempoEstimadoMinutos > 0) "${actual.tiempoEstimadoMinutos} min" else "No especificada"}",
+                                            text = "Rango de edad: ${rangoEdadActual.ifBlank { "No especificado" }} • Duración: ${if (minutosActuales > 0) "$minutosActuales min" else "No especificada"}",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.outline
                                         )
-                                        if (actual.instruccionesProfesor.isNotBlank()) {
+                                        if (instruccionesActuales.isNotBlank()) {
                                             Text(
-                                                text = "Instrucciones docente: ${actual.instruccionesProfesor}",
+                                                text = "Instrucciones docente: $instruccionesActuales",
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                         }
-                                        if (esPsicologo && actual.especificacionesTecnicasPsicologo.isNotBlank()) {
+                                        if (esPsicologo && especificacionesActuales.isNotBlank()) {
                                             Text(
-                                                text = "Especificaciones técnicas: ${actual.especificacionesTecnicasPsicologo}",
+                                                text = "Especificaciones técnicas: $especificacionesActuales",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -531,7 +550,7 @@ fun VerEvaluacionesScreen(
                                 val num = if (preg.orden > 0) preg.orden else (index + 1)
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        text = "$num. ${preg.enunciado}",
+                                        text = "$num. ${preg.enunciado.orEmpty()}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         modifier = Modifier.padding(14.dp)
                                     )

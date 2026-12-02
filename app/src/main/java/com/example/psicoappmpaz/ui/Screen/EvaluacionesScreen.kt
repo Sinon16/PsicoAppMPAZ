@@ -158,6 +158,10 @@ fun EvaluacionesScreen(
                 }
             } else {
                 items(cuestionarios) { eval ->
+                    val descripcionTexto = eval.descripcion.orEmpty()
+                    val minutos = eval.tiempoEstimadoMinutos ?: 0
+                    val rangoEdadTexto = eval.rangoEdad.orEmpty()
+
                     OutlinedCard(
                         onClick = { onVerDetalle(eval.id) },
                         modifier = Modifier.fillMaxWidth()
@@ -177,14 +181,14 @@ fun EvaluacionesScreen(
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = eval.titulo,
+                                    text = eval.titulo.orEmpty(),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
-                                if (eval.descripcion.isNotBlank()) {
+                                if (descripcionTexto.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = eval.descripcion,
+                                        text = descripcionTexto,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -198,16 +202,16 @@ fun EvaluacionesScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
-                                    if (eval.tiempoEstimadoMinutos > 0) {
+                                    if (minutos > 0) {
                                         Text(
-                                            text = "Duración: ${eval.tiempoEstimadoMinutos} min",
+                                            text = "Duración: $minutos min",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )
                                     }
-                                    if (eval.rangoEdad.isNotBlank()) {
+                                    if (rangoEdadTexto.isNotBlank()) {
                                         Text(
-                                            text = "Edad: ${eval.rangoEdad}",
+                                            text = "Edad: $rangoEdadTexto",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
                                         )

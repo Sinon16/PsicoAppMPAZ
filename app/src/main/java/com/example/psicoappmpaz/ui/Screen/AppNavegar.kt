@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
 import com.example.psicoappmpaz.network.RetrofitClient
+import com.example.psicoappmpaz.ui.screen.VerEvaluacionesScreen
 import com.example.psicoappmpaz.ui.viewmodel.LoginViewModel
 import java.net.URLDecoder
 import java.net.URLEncoder

@@ -40,7 +40,12 @@ class CrearCuestionarioViewModel : ViewModel() {
         listaPreguntas[index] = listaPreguntas[index].copy(enunciado = nuevoEnunciado)
     }
 
-    fun guardarCuestionario() {
+    fun guardarCuestionario(
+        instruccionesProfesor: String = "",
+        especificacionesTecnicasPsicologo: String = "",
+        rangoEdad: String = "6 - 14 años",
+        tiempoEstimadoMinutos: Int = 15
+    ) {
         val token = RetrofitClient.getBearerToken()
         if (token == "Bearer ") return
 
@@ -49,10 +54,9 @@ class CrearCuestionarioViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                // Convertimos las preguntas de la UI al modelo del Backend que corregimos antes
                 val preguntasDto = listaPreguntas.mapIndexed { idx, p ->
                     CrearPreguntaRequest(
-                        enunciado = p.enunciado.trim(), // Usamos 'enunciado' como en el Models.kt corregido
+                        enunciado = p.enunciado.trim(),
                         orden = idx + 1
                     )
                 }
@@ -60,6 +64,10 @@ class CrearCuestionarioViewModel : ViewModel() {
                 val request = CrearCuestionarioRequest(
                     titulo = tituloEvaluacion.trim(),
                     descripcion = descripcionEvaluacion.trim(),
+                    instruccionesProfesor = instruccionesProfesor.trim().ifBlank { null },
+                    especificacionesTecnicasPsicologo = especificacionesTecnicasPsicologo.trim().ifBlank { null },
+                    rangoEdad = rangoEdad.trim().ifBlank { "6 - 14 años" },
+                    tiempoEstimadoMinutos = if (tiempoEstimadoMinutos > 0) tiempoEstimadoMinutos else 15,
                     preguntas = preguntasDto
                 )
 
